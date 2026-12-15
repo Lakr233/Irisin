@@ -152,6 +152,6 @@ final class PackageTransaction {
             // a postinst that heard `triggered` stops at its own package
             throw PackageStepFailure(identity: failure.identity, step: .triggering, underlying: failure)
         }
-        try filesystem.finish()
+        filesystem.finish()
     }
 }

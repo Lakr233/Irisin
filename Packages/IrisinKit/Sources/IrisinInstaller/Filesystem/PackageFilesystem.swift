@@ -53,8 +53,13 @@ final class PackageFilesystem {
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         for name in try FileManager.default.contentsOfDirectory(atPath: directory.path) {
             let interrupted = directory.appendingPathComponent(name)
+            var info = stat()
+            guard lstat(interrupted.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { continue }
             let record = interrupted.appendingPathComponent(Self.recordName)
-            guard exists(record) else { continue }
+            guard exists(record) else {
+                Self.removeJournalDirectory(interrupted)
+                continue
+            }
             let saved = try Self.journalRecords(Data(contentsOf: record))
             backups = try saved.map { backup in
                 // a journal spells a destination the way its own run did
@@ -73,7 +78,8 @@ final class PackageFilesystem {
             }
             places = Dictionary(backups.enumerated().map { ($1.destination, $0) }, uniquingKeysWith: { _, last in last })
             try rollback(interrupted: true)
-            try FileManager.default.removeItem(at: interrupted)
+            try? FileManager.default.removeItem(at: record)
+            Self.removeJournalDirectory(interrupted)
         }
     }
 
@@ -575,16 +581,41 @@ final class PackageFilesystem {
         return false
     }
 
-    func finish() throws {
+    /// Removes a journal directory, retrying when roothide drops a `.jbroot`
+    /// symlink inside it while backups of Mach-O files are being unlinked.
+    private static func removeJournalDirectory(_ directory: URL) {
+        for _ in 0 ..< 3 {
+            do {
+                try FileManager.default.removeItem(at: directory)
+                return
+            } catch {
+                var info = stat()
+                if lstat(directory.path, &info) != 0 {
+                    return
+                }
+            }
+        }
+    }
+
+    /// Commits the current filesystem step by discarding its recovery journal.
+    ///
+    /// Clears in-memory backups and unlinks `files.json` before deleting the
+    /// directory so a directory-removal quirk (such as roothide placing a
+    /// `.jbroot` link beside backed-up Mach-O files while `removeItem` walks
+    /// the directory) can never trigger `rollback()` against already-deleted
+    /// backup files or leave a package half-installed.
+    func finish() {
         try? handle?.close()
         handle = nil
-        if FileManager.default.fileExists(atPath: journal.path) {
-            try FileManager.default.removeItem(at: journal)
-        }
         backups.removeAll()
         places.removeAll()
         ensured.removeAll()
         lastDirectory = nil
+        let record = journal.appendingPathComponent(Self.recordName)
+        try? FileManager.default.removeItem(at: record)
+        if FileManager.default.fileExists(atPath: journal.path) {
+            Self.removeJournalDirectory(journal)
+        }
     }
 
     /// Puts every destination back. Replaying a journal another process
@@ -647,6 +678,6 @@ final class PackageFilesystem {
                 throw PackageFailure("Cannot restore file: \(destination.path)")
             }
         }
-        try finish()
+        finish()
     }
 }

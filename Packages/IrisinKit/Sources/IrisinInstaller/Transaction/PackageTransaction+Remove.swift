@@ -70,8 +70,8 @@ extension PackageTransaction {
                     removed.append(path)
                 }
             }
-            try filesystem.finish()
         } catch { try filesystem.rollback(); throw error }
+        filesystem.finish()
         try writeInfo(identity, member: "list", text: leftover.sorted().map { $0 + "\n" }.joined())
         try scripts.run("postrm", identity: identity, arguments: ["remove"])
         for member in try database.infoMembers(identity) where member != "list" && member != "postrm" {
@@ -109,8 +109,8 @@ extension PackageTransaction {
                     removed.append(path)
                 }
             }
-            try filesystem.finish()
         } catch { try filesystem.rollback(); throw error }
+        filesystem.finish()
         var fields = fields
         fields.removeValue(forKey: "conffiles")
         fields.removeValue(forKey: "config-version")
@@ -135,7 +135,7 @@ extension PackageTransaction {
                 try filesystem.remove(location)
             }
         }
-        try filesystem.finish()
+        filesystem.finish()
         for member in try database.infoMembers(identity) {
             try FileManager.default.removeItem(at: database.info(identity, member))
         }
