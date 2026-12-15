@@ -273,10 +273,15 @@ final class PackageDatabase {
 
     func consolidate() throws {
         let status = directory.appendingPathComponent("status")
+        // dpkg's `writedb` terminates every stanza — the last one included —
+        // with a blank line (`\n\n`). Tools that append virtual packages
+        // directly to `status` (such as darwintools' `/usr/libexec/firmware`)
+        // rely on that trailing blank line so their first `Package:` header
+        // does not fuse onto the final installed stanza.
         let data = Data(
             records.keys.sorted()
-                .map { Self.paragraph(records[$0]!, names: fieldNames[$0] ?? []) }
-                .joined(separator: "\n").utf8
+                .map { Self.paragraph(records[$0]!, names: fieldNames[$0] ?? []) + "\n" }
+                .joined().utf8
         )
         if let previous = try? Data(contentsOf: status) {
             try Self.write(previous, to: directory.appendingPathComponent("status-old"))
