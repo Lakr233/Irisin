@@ -57,10 +57,10 @@ extension PackageTransaction {
                     )
                 }
             }
-            try filesystem.finish()
         } catch {
             try filesystem.rollback()
             throw error
         }
+        filesystem.finish()
     }
 }

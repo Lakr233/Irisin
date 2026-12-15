@@ -257,4 +257,42 @@ struct NativeRecoveryTests {
         PackageDatabase.setState("installed", in: &fields)
         #expect(fields["status"] == "hold ok installed")
     }
+
+    /// Once a step finishes, `finish()` commits by clearing in-memory backups
+    /// and unlinking `files.json` even if the journal directory itself cannot
+    /// be unlinked yet (e.g. roothide placing a `.jbroot` link inside it while
+    /// backups of Mach-O files are being deleted). A follow-up `rollback()`
+    /// must be a no-op rather than failing with ENOENT on deleted backup files,
+    /// and the next run's `recover()` sweeps the leftover committed directory.
+    @Test func finishCommitsEvenWhenJournalDirectoryCannotBeRemoved() throws {
+        let fixture = try NativeInstallFixture()
+        let path = fixture.root.appendingPathComponent("payload")
+        try Data("payload".utf8).write(to: path)
+        let filesystem = try PackageFilesystem(root: fixture.root, layout: .init(kind: .none), database: fixture.database)
+        try filesystem.remove(path)
+        let journals = fixture.database.appendingPathComponent("irisin-journal")
+        let journal = try record(fixture).deletingLastPathComponent()
+        // Keep the journal writable so `files.json` and backups unlink, while
+        // preventing `rmdir` of the journal directory itself.
+        #expect(chmod(journals.path, 0o555) == 0)
+        defer { _ = chmod(journals.path, 0o755) }
+
+        filesystem.finish()
+        #expect(!FileManager.default.fileExists(atPath: journal.appendingPathComponent("files.json").path))
+        // Rollback after a committed finish must not fail looking for deleted backups.
+        try filesystem.rollback()
+        #expect(!FileManager.default.fileExists(atPath: path.path))
+
+        // Restore write permission and place a `.jbroot` symlink inside the
+        // leftover directory, as roothide leaves behind; `recover()` sweeps it.
+        #expect(chmod(journals.path, 0o755) == 0)
+        try FileManager.default.createSymbolicLink(
+            atPath: journal.appendingPathComponent(".jbroot").path,
+            withDestinationPath: "../../../../.jbroot"
+        )
+        let reopened = try PackageFilesystem(root: fixture.root, layout: .init(kind: .none), database: fixture.database)
+        try reopened.recover()
+        #expect(!FileManager.default.fileExists(atPath: journal.path))
+        #expect(!FileManager.default.fileExists(atPath: path.path))
+    }
 }

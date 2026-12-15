@@ -82,7 +82,7 @@ extension PackageTransaction {
             // what the package still awaits survives its upgrade
             fields["triggers-awaited"] = old?["triggers-awaited"]
             fields["status"] = "install ok unpacked"
-            try filesystem.finish()
+            filesystem.finish()
             database.noteFieldNames(identity, control: archive.package.control)
             try database.commit(identity, fields)
         } catch {
