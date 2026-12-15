@@ -7,7 +7,7 @@ import IrisinProtocol
 /// the files lists the helper writes in dpkg's own format. Nothing here
 /// changes anything; a request that would is refused. A subcommand, not a
 /// `dpkg` in the package: that would clash with the bootstrap's own while
-/// one is installed (Documentation/CommandLine.md, "dpkg-query").
+/// one is installed (`dpkg-query` compatibility).
 struct DpkgQuery: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "dpkg-query",

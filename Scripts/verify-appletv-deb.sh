@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What Irisin's Apple TV package must hold, read back from the .deb itself
-# (Scripts/package-appletv-deb.sh makes it; Documentation/AppleTV.md).
+# (Scripts/package-appletv-deb.sh makes it).
 
 set -Eeuo pipefail
 

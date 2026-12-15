@@ -9,7 +9,7 @@ import Foundation
 import IrisinWeb
 
 /// Managing this device from a browser on the local network
-/// (Documentation/WebManagement.md): the server of one start, the code it
+/// (served via IrisinWeb): the server of one start, the code it
 /// shows, and the owner's answers. The launchpad serves while it is open
 /// and stops when it goes; every change a browser asks for is put to the
 /// owner here first, one at a time, and goes ahead only on their yes.

@@ -435,6 +435,9 @@ def check_xcconfigs(root: Path) -> list[str]:
 def check_no_umbrella_collections_import(root: Path) -> list[str]:
     errors: list[str] = []
     pattern = re.compile(r"^import Collections\s*$")
+    cryptokit_symbol_re = re.compile(
+        r"\b(CryptoKit|SHA256|SHA384|SHA512|Insecure|HMAC|HKDF|SymmetricKey|ChaChaPoly|AES|Curve25519|P256|P384|P521|Digest)\b"
+    )
     for folder in SWIFT_SOURCE_ROOTS:
         base = root / folder
         if not base.is_dir():
@@ -442,11 +445,77 @@ def check_no_umbrella_collections_import(root: Path) -> list[str]:
         for path in sorted(base.rglob("*.swift")):
             if ".build" in path.parts:
                 continue
-            for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+            raw = path.read_text(encoding="utf-8", errors="replace")
+            stripped = strip_swift_comments(raw)
+            seen_imports: set[str] = set()
+            has_cryptokit_import = False
+            for lineno, line in enumerate(stripped.splitlines(), start=1):
                 if pattern.match(line):
                     errors.append(
                         f"{path.relative_to(root)}:{lineno}: do not import umbrella 'Collections'; "
                         "import the specific module (e.g. OrderedCollections)"
+                    )
+                imp = IMPORT_RE.match(line)
+                if imp:
+                    mod = imp.group(1)
+                    if mod in seen_imports and not re.search(r"#if\b", stripped):
+                        errors.append(
+                            f"{path.relative_to(root)}:{lineno}: duplicate import '{mod}'"
+                        )
+                    seen_imports.add(mod)
+                    if mod == "CryptoKit":
+                        has_cryptokit_import = True
+            if has_cryptokit_import:
+                body_without_imports = "\n".join(
+                    l for l in stripped.splitlines() if not IMPORT_RE.match(l)
+                )
+                if not cryptokit_symbol_re.search(body_without_imports):
+                    errors.append(
+                        f"{path.relative_to(root)}: unused 'import CryptoKit'"
+                    )
+    return errors
+
+
+def check_resolver_no_subscript_force_unwrap(root: Path) -> list[str]:
+    """Guard against recurring subscript force-unwraps (`ids[index]!`) in AptResolver."""
+    errors: list[str] = []
+    resolver_dir = root / "Packages" / "AptRepository" / "Sources" / "AptResolver"
+    if not resolver_dir.is_dir():
+        return errors
+    pattern = re.compile(r"\[[^\]\n]+\]!")
+    for path in sorted(resolver_dir.rglob("*.swift")):
+        stripped = strip_swift_comments(path.read_text(encoding="utf-8", errors="replace"))
+        for lineno, line in enumerate(stripped.splitlines(), start=1):
+            if pattern.search(line):
+                errors.append(
+                    f"{path.relative_to(root)}:{lineno}: avoid subscript force-unwrap in AptResolver; unwrap safely"
+                )
+    return errors
+
+
+def check_no_dangling_doc_refs(root: Path) -> list[str]:
+    """Every Documentation/<Name>.md path cited in tracked build/code files must exist."""
+    errors: list[str] = []
+    doc_ref_re = re.compile(r"Documentation/[A-Za-z0-9_.-]+\.md")
+    scan_paths: list[Path] = [root / "Makefile"]
+    for rel in (".github/workflows", "Scripts", "Irisin", "IrisinShared", "IrisinLaunchpad", "IrisinDaemon", "IrisinInstall", "IrisinCLI", "Packages"):
+        p = root / rel
+        if p.is_dir():
+            for child in sorted(p.rglob("*")):
+                if ".build" in child.parts or not child.is_file():
+                    continue
+                if child.suffix in (".swift", ".py", ".sh", ".yml", ".yaml", ".txt", ".md"):
+                    scan_paths.append(child)
+    for path in scan_paths:
+        if not path.is_file() or path.name == "check-dependencies.py":
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            for match in doc_ref_re.finditer(line):
+                ref = match.group(0)
+                if not (root / ref).exists():
+                    errors.append(
+                        f"{path.relative_to(root)}:{lineno}: dangling doc reference '{ref}'"
                     )
     return errors
 
@@ -464,6 +533,8 @@ def main(argv: list[str]) -> int:
         + check_entitlements_and_launchd(root)
         + check_xcconfigs(root)
         + check_no_umbrella_collections_import(root)
+        + check_resolver_no_subscript_force_unwrap(root)
+        + check_no_dangling_doc_refs(root)
     )
     for err in errors:
         print(f"error: {err}", file=sys.stderr)

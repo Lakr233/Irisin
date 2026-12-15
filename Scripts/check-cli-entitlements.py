@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Refuse a command line whose entitlements have drifted from the app's.
 
-`irisin-cli` (Documentation/CommandLine.md) reads what the app keeps: the vendor
+`irisin-cli` reads what the app keeps: the vendor
 sign-in in the Keychain, stored without an access group, so it lands in the
 first of the app's `keychain-access-groups`. The command line finds it only
 with the same groups in the same order. It is also a client of irisind,

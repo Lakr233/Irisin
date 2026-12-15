@@ -7,7 +7,7 @@ import UIKit
 
 /// The launchpad: Irisin on Apple TV and Vision Pro, where a browser on
 /// another device is the interface and this app serves it
-/// (Documentation/WebManagement.md). It shares the app's services
+/// (served via IrisinWeb). It shares the app's services
 /// (`Irisin/Services`) and engines, and has one screen of its own.
 @main
 final class LaunchpadDelegate: UIResponder, UIApplicationDelegate {

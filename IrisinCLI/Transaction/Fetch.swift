@@ -4,7 +4,7 @@ import Foundation
 import IrisinVendor
 
 /// One download per package, into the run's own directory: nothing is
-/// cached or resumed (Documentation/CommandLine.md). The file is checked
+/// cached or resumed. The file is checked
 /// against the hash its repository published, as `Downloads.verify` does.
 enum Fetch {
     static func file(

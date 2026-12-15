@@ -8,7 +8,7 @@ import PackageDescription
 /// into a root process of someone else's, which takes nothing third-party.
 /// A client vendors the two folders under `Sources/` with this repository's
 /// LICENSE beside them, or depends on the package by path.
-/// `Documentation/ExternalClients.md` is the contract it speaks.
+/// `IrisinWire` and `IrisinExternalContractTests` pin the wire contract it speaks.
 let package = Package(
     name: "IrisinExternalClient",
     platforms: [.iOS(.v15), .tvOS(.v16), .macOS(.v13)],

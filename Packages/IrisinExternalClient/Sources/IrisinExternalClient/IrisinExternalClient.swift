@@ -2,7 +2,7 @@
 //
 // The client side of irisind's external operations. System libraries only:
 // this file and the CIrisinExternalXPC shim are all a client needs.
-// Documentation/ExternalClients.md in the Irisin repository is the contract.
+// IrisinWire and IrisinExternalContractTests pin the wire contract.
 
 import CIrisinExternalXPC
 import CryptoKit

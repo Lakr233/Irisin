@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Irisin's Apple TV package: the launchpad (IrisinLaunchpad, at
 # /Applications/irisin.app), irisind, irisin-install and the daemon's launchd
-# plist, for RootHide (Documentation/AppleTV.md). The iOS package is
+# plist, for RootHide on tvOS 16+. The iOS package is
 # Scripts/package-deb.sh, whose app steps the launchpad's follow.
 
 set -Eeuo pipefail

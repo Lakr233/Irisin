@@ -1,4 +1,3 @@
-import CryptoKit
 import Darwin
 import Foundation
 import IrisinProtocol

@@ -117,7 +117,8 @@ public enum PackageResolver {
         var explicitInstall = Set<Int>()
         var explicitRemove = Set<String>()
         for name in actions.keys.sorted() {
-            switch actions[name]! {
+            guard let action = actions[name] else { continue }
+            switch action {
             case let .install(package):
                 guard let version = package.latestVersion, let metadata = package.payload[version] else {
                     throw ResolutionFailure(.noVersion(package: name))
@@ -203,7 +204,9 @@ public enum PackageResolver {
         } catch let failure as LibSolv.ResolutionFailure {
             // a removal the system keeps is the plainest cause to name
             for name in explicitRemove.sorted() {
-                if let blocked = removalBlock(installedByName[name]!, base: installed, universe: universe, kept: kept) {
+                if let existing = installedByName[name],
+                   let blocked = removalBlock(existing, base: installed, universe: universe, kept: kept)
+                {
                     throw blocked
                 }
             }
@@ -436,7 +439,7 @@ public enum PackageResolver {
         // the same update, with their other copies among the candidates
         let probe: ResolutionPlan
         do {
-            let wider = try ResolutionPool(snapshot: snapshot, requested: moving.keys.sorted().flatMap { moving[$0]! })
+            let wider = try ResolutionPool(snapshot: snapshot, requested: moving.keys.sorted().flatMap { moving[$0] ?? [] })
             probe = try solve(request: request, snapshot: snapshot, in: wider)
         } catch is CancellationError {
             throw CancellationError()
@@ -531,7 +534,7 @@ public enum PackageResolver {
         var dependents = Dictionary(uniqueKeysWithValues: unmarked.map { ($0, Set<Int>()) })
         for index in unmarked {
             for dependency in dependencies(index) where unmarked.contains(dependency) {
-                dependents[dependency]!.insert(index)
+                dependents[dependency, default: []].insert(index)
             }
         }
         return dependents

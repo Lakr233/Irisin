@@ -20,7 +20,7 @@ import Foundation
 ///
 /// What this admits is any installed package's root-owned program that also
 /// carries the client entitlements: the entitlement says a program means to
-/// be a client, not which package it came from. `Documentation/ExternalClients.md`
+/// be a client, not which package it came from; `ExecutableAdmissionTests`
 /// writes the trust model down.
 public struct ExecutableAdmission: Sendable {
     /// Why a path was refused, for the daemon's log. Never sent to the peer.

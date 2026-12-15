@@ -29,7 +29,7 @@ public struct WebKey: Sendable {
     }
 
     /// HKDF-SHA256 to 32 bytes, the page's `hkdfSHA256`: the code stretched
-    /// to a key's length, nothing more (Documentation/WebManagement.md).
+    /// to a key's length, nothing more (parity-tested in `CipherTests`).
     static func derive(code: String, salt: Data) -> SymmetricKey {
         HKDF<SHA256>.deriveKey(
             inputKeyMaterial: SymmetricKey(data: Data(code.utf8)),

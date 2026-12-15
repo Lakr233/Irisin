@@ -25,7 +25,7 @@ import XPC
 ///    privilege is the user's to do (`sudo`), never this service's.
 ///
 /// This trusts every installed package whose root-owned program carries the
-/// entitlements, not Irisin alone: `Documentation/ExternalClients.md`.
+/// entitlements, not Irisin alone (see `ExecutableAdmission`).
 struct PeerAuthenticator {
     private static let mobileUserID: UInt32 = 501
 

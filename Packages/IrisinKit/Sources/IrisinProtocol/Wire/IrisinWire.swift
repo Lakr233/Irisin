@@ -89,7 +89,7 @@ public enum IrisinWire {
         public static let descriptor = "fd"
         public static let jobIdentifier = "jobid"
 
-        // External clients. Documentation/ExternalClients.md is the contract.
+        // External clients. Pinned by IrisinExternalContractTests.
         public static let externalVersion = "xv"
         public static let capabilities = "caps"
         public static let transaction = "txid"
@@ -136,7 +136,7 @@ public enum IrisinOperation: UInt64, Sendable, CaseIterable {
     // Another package's program installs through these: a package by file
     // descriptor, a removal by package id, a respring, each a transaction
     // the client names, recorded on disk and read back by id. The daemon
-    // keeps no state in memory for them. Documentation/ExternalClients.md.
+    // keeps no state in memory for them.
 
     /// The external protocol version, the capabilities and the install root.
     case serviceInfo = 4

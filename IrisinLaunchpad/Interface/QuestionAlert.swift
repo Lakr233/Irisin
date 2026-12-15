@@ -9,7 +9,7 @@ import UIKit
 /// what it does, Decline, and the change's own button. Decline is the
 /// preferred action, so it has the focus when the alert comes up and a
 /// press that was meant for something else says no
-/// (Documentation/WebManagement.md, Trust); it is the cancel action too,
+/// (web-management trust prompt); it is the cancel action too,
 /// which Menu on the remote answers.
 enum QuestionAlert {
     /// More lines than this and the rest is counted, not listed: the whole

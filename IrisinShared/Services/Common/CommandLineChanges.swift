@@ -10,7 +10,7 @@ import notify
 /// `irisin-cli` installs and removes packages behind the app's back: it
 /// posts this once a run ends, and a running app reads dpkg's installed
 /// list again. The catalogue is the app's alone to write, so this is all
-/// the command line asks of it (Documentation/CommandLine.md).
+/// the command line (`irisin-cli`) asks of it.
 enum CommandLineChanges {
     /// The name `irisin-cli`'s `Runner.packagesChanged` posts.
     static let name = "wiki.qaq.irisin.packages-changed"

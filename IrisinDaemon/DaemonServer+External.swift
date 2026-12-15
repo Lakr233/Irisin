@@ -17,7 +17,7 @@ import IrisinProtocol
 /// daemon restarted mid-run, or a client that reconnects, reads the same
 /// directory. `mkdir` is what makes an id taken, so the same id twice is the
 /// first transaction's answer and never a second run.
-/// `Documentation/ExternalClients.md` is the contract.
+/// `IrisinWire` and `IrisinExternalContractTests` define the contract.
 extension DaemonServer {
     /// A finished transaction's record is kept this long, then removed the
     /// next time one starts.

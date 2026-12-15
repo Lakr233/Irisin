@@ -5,7 +5,7 @@ import IrisinProtocol
 
 /// Where this run finds everything, decided once at the start of a command:
 /// the install root from this program's own path, mobile's copy of what the
-/// app keeps, and the catalogue opened read-only (Documentation/CommandLine.md).
+/// app keeps, and the catalogue opened read-only.
 struct Context {
     /// The path the package installs this program at, below the install root.
     static let installedPath = "/usr/bin/irisin-cli"

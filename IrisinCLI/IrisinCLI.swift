@@ -4,7 +4,7 @@ import Foundation
 import IrisinProtocol
 
 /// `<root>/usr/bin/irisin-cli`: Irisin's packages from a shell, as root.
-/// Documentation/CommandLine.md is the design; English only, as apt is.
+/// English only, as apt is.
 @main
 struct IrisinCLI: ParsableCommand {
     static let configuration = CommandConfiguration(

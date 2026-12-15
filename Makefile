@@ -68,7 +68,7 @@ MINIMUM_IPHONEOS_SDK := 27.1
 MINIMUM_TVOS_VERSION := $(call base_xcconfig_setting,TVOS_DEPLOYMENT_TARGET)
 DEB_OUTPUT          ?= $(ROOT_DIR)/build/Packages/$(PACKAGE_ID)_$(APP_VERSION)_$(PACKAGE_ARCHITECTURE).deb
 # Apple TV: the launchpad (IrisinLaunchpad), irisind and irisin-install, for
-# RootHide (Documentation/AppleTV.md), architecture appletvos-arm64e. The
+# RootHide (tvOS 16+), architecture appletvos-arm64e. The
 # launchpad builds for Vision Pro too, which no bootstrap serves yet: there it
 # is a simulator build alone.
 PRIVILEGED_SCHEME   := irisin-privileged
@@ -476,7 +476,7 @@ _package-deb:
 		"$(PACKAGE_ARCHITECTURE)" \
 		"$(INSTALL_PREFIX)"
 
-# The browser page served to manage the device (Documentation/WebManagement.md):
+# The browser page served to manage the device (served by IrisinWeb):
 # React + webpack in WebUI/, built with pnpm into WebUI/dist. The app target's
 # Build Web UI phase runs the same script and copies dist/ into irisin.app/WebUI;
 # this refreshes dist/ alone. `IRISIN_WEB_DEMO=1 swift test --package-path
