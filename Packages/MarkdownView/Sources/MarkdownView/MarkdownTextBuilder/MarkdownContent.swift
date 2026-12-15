@@ -111,8 +111,3 @@ public final class MarkdownContent: @unchecked Sendable {
         return cached
     }
 }
-
-public extension MarkdownTextView {
-    @available(*, deprecated, renamed: "MarkdownContent")
-    typealias PreprocessedContent = MarkdownContent
-}

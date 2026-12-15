@@ -26,7 +26,6 @@ final class AptDatabase: @unchecked Sendable {
         static let package = "package"
         static let installed = "installed"
         static let installOrigin = "installOrigin"
-        static let virtual = "virtual"
         static let installTrace = "installTrace"
         static let repoTrace = "repoTrace"
         static let search = "packageSearch"
@@ -59,7 +58,6 @@ final class AptDatabase: @unchecked Sendable {
             try database.create(table: Table.package, of: PackageRow.self)
             try database.create(table: Table.installed, of: PackageRow.self)
             try database.create(table: Table.installOrigin, of: OriginRow.self)
-            try database.create(table: Table.virtual, of: VirtualRow.self)
             try database.create(table: Table.installTrace, of: TraceRow.self)
             try database.create(table: Table.repoTrace, of: TraceRow.self)
             try database.create(virtualTable: Table.search, of: SearchRow.self)
@@ -166,16 +164,12 @@ final class AptDatabase: @unchecked Sendable {
     func replacePackages(of url: URL, with packages: [String: Package]) {
         let repo = url.absoluteString
         var rows = [PackageRow]()
-        var virtuals = [VirtualRow]()
         var searches = [SearchRow]()
         rows.reserveCapacity(packages.count)
         searches.reserveCapacity(packages.count)
         for package in packages.values {
             rows.append(PackageRow(package, repo: repo))
             searches.append(SearchRow(package, repo: repo))
-            for element in package.provides {
-                virtuals.append(VirtualRow(name: element.representPackage, identity: package.identity, repo: repo))
-            }
         }
         write(resolutionChanged: true) { handle in
             try Self.deletePackages(of: repo, on: handle)
@@ -185,7 +179,6 @@ final class AptDatabase: @unchecked Sendable {
                 rows[offset].searchRowid = rowid
             }
             try handle.insert(rows, intoTable: Table.package)
-            try handle.insert(virtuals, intoTable: Table.virtual)
         }
     }
 
@@ -221,7 +214,6 @@ final class AptDatabase: @unchecked Sendable {
             }
         }
         try handle.delete(fromTable: Table.package, where: PackageRow.Properties.repo == repo)
-        try handle.delete(fromTable: Table.virtual, where: VirtualRow.Properties.repo == repo)
     }
 
     /// One statement stepped for each row; the rowid each was given, in order.
@@ -314,13 +306,6 @@ final class AptDatabase: @unchecked Sendable {
         }
     }
 
-    func identities() -> [String] {
-        read([]) {
-            try database.getDistinctColumn(on: PackageRow.Properties.identity, fromTable: Table.package)
-                .map(\.stringValue)
-        }
-    }
-
     func authors() -> [String] {
         read([]) {
             try database.getDistinctColumn(
@@ -342,16 +327,6 @@ final class AptDatabase: @unchecked Sendable {
         }
     }
 
-    func identities(by author: String) -> [String] {
-        read([]) {
-            try database.getDistinctColumn(
-                on: PackageRow.Properties.identity,
-                fromTable: Table.package,
-                where: PackageRow.Properties.author == author
-            ).map(\.stringValue)
-        }
-    }
-
     /// Every (identity, repository, newest version) without the payload:
     /// what tracing needs, three small columns per row.
     func newestVersions() -> [(identity: String, repo: String, version: String)] {
@@ -360,16 +335,6 @@ final class AptDatabase: @unchecked Sendable {
                 on: [PackageRow.Properties.identity, PackageRow.Properties.repo, PackageRow.Properties.version],
                 fromTable: Table.package
             ).map { ($0[0].stringValue, $0[1].stringValue, $0[2].stringValue) }
-        }
-    }
-
-    func virtualProviders(of name: String) -> [String] {
-        read([]) {
-            try database.getDistinctColumn(
-                on: VirtualRow.Properties.identity,
-                fromTable: Table.virtual,
-                where: VirtualRow.Properties.name == name
-            ).map(\.stringValue)
         }
     }
 
@@ -619,29 +584,6 @@ struct OriginRow: TableCodable {
 
     var package: Package {
         Package(identity: identity, payload: payload, repoRef: repo.isEmpty ? nil : URL(string: repo))
-    }
-}
-
-/// A `Provides:` entry and the package that provides it.
-struct VirtualRow: TableCodable {
-    var name = ""
-    var identity = ""
-    var repo = ""
-
-    enum CodingKeys: String, CodingTableKey {
-        typealias Root = VirtualRow
-        case name, identity, repo
-
-        nonisolated(unsafe) static let objectRelationalMapping = TableBinding(CodingKeys.self) {
-            BindIndex(name, namedWith: "_name")
-            BindIndex(repo, namedWith: "_repo")
-        }
-    }
-
-    init(name: String, identity: String, repo: String) {
-        self.name = name
-        self.identity = identity
-        self.repo = repo
     }
 }
 

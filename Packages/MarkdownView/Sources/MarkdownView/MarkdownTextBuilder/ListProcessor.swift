@@ -17,22 +17,19 @@ final class ListProcessor {
     private let bulletDrawing: TextBuilder.BulletDrawingCallback?
     private let numberedDrawing: TextBuilder.NumberedDrawingCallback?
     private let checkboxDrawing: TextBuilder.CheckboxDrawingCallback?
-    private let inlineTextDecoration: TextBuilder.InlineTextDecoration?
 
     init(
         theme: MarkdownTheme,
         context: MarkdownContent,
         bulletDrawing: TextBuilder.BulletDrawingCallback?,
         numberedDrawing: TextBuilder.NumberedDrawingCallback?,
-        checkboxDrawing: TextBuilder.CheckboxDrawingCallback?,
-        inlineTextDecoration: TextBuilder.InlineTextDecoration?
+        checkboxDrawing: TextBuilder.CheckboxDrawingCallback?
     ) {
         self.theme = theme
         self.context = context
         self.bulletDrawing = bulletDrawing
         self.numberedDrawing = numberedDrawing
         self.checkboxDrawing = checkboxDrawing
-        self.inlineTextDecoration = inlineTextDecoration
     }
 
     func processBulletedList(items: [RawListItem]) -> NSAttributedString {
@@ -84,7 +81,7 @@ final class ListProcessor {
                 }),
             ]))
         }
-        string.append(item.paragraph.render(theme: theme, context: context, decoration: inlineTextDecoration))
+        string.append(item.paragraph.render(theme: theme, context: context))
 
         string.addAttributes(
             [.paragraphStyle: paragraphStyle],

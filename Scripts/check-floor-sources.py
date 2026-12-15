@@ -70,7 +70,7 @@ def check_symbols(floor: tuple, root: Path) -> list:
         print(f"note: {GLYPHS.name} is not available here; SF Symbols not checked", file=sys.stderr)
         return []
     symbols, releases = table["symbols"], table["year_to_release"]
-    sources = [root / "Irisin"] + [
+    sources = [root / "Irisin", root / "IrisinShared", root / "IrisinLaunchpad"] + [
         package / "Sources" for package in sorted((root / "Packages").iterdir()) if (package / "Sources").is_dir()
     ]
     errors = []

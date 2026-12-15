@@ -30,8 +30,7 @@ final class CodeView: UIView {
             // The label is sized in layout.
             if oldValue != language {
                 resetCopyFeedback()
-                reloadActions()
-                markNeedsLayout()
+                setNeedsLayout()
             }
         }
     }
@@ -51,7 +50,7 @@ final class CodeView: UIView {
             updateLineNumberView()
             // A line can grow without the frame changing, and the text
             // view and scroll extent are sized in layout.
-            markNeedsLayout()
+            setNeedsLayout()
         }
     }
 
@@ -59,29 +58,10 @@ final class CodeView: UIView {
 
     // MARK: CONTENT -
 
-    var previewAction: ((String?, NSAttributedString) -> Void)? {
-        didSet {
-            guard (oldValue == nil) != (previewAction == nil) else { return }
-            markNeedsLayout()
-        }
-    }
-
-    /// Supplies the host's own buttons, asked again when the language changes.
-    weak var actionProvider: CodeBlockActionProvider? {
-        didSet {
-            guard oldValue !== actionProvider else { return }
-            reloadActions()
-        }
-    }
-
-    var actions: [CodeBlockAction] = []
-
     lazy var barView: UIView = .init()
     lazy var scrollView: HorizontalClippingScrollView = .init()
     lazy var copyButton: UIButton = .init()
     lazy var expandButton: UIButton = .init()
-    lazy var previewButton: UIButton = .init()
-    var actionButtons: [UIButton] = []
 
     lazy var languageLabel: BarTextLabel = .init()
     lazy var textView: TextLabelView = .init()
@@ -96,10 +76,6 @@ final class CodeView: UIView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    static func intrinsicHeight(for content: String, theme: MarkdownTheme = .default) -> CGFloat {
-        CodeViewConfiguration.intrinsicHeight(for: content, theme: theme)
     }
 
     override func layoutSubviews() {
@@ -166,11 +142,6 @@ final class CodeView: UIView {
         UIPasteboard.general.string = content
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         showCopyFeedback()
-    }
-
-    @objc func handlePreview(_: UIButton) {
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-        previewAction?(language, textView.attributedText)
     }
 
     @objc func handleExpand(_: UIButton) {

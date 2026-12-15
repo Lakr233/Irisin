@@ -46,11 +46,7 @@ extension TextBuilder {
         return .init(x: lineOrigin.x, y: lineOrigin.y - descent, width: width, height: ascent + descent)
     }
 
-    static func build(
-        view: MarkdownTextView,
-        viewProvider: ReusableViewProvider,
-        ownedContextViews: [UIView] = []
-    ) -> BuildResult {
+    static func build(view: MarkdownTextView) -> BuildResult {
         let context: MarkdownContent = view.content
         let theme: MarkdownTheme = view.theme
 
@@ -84,14 +80,8 @@ extension TextBuilder {
             context.fill(targetRect)
         }
 
-        return TextBuilder(nodes: context.blocks, context: context, viewProvider: viewProvider)
+        return TextBuilder(nodes: context.blocks, context: context)
             .withTheme(theme)
-            .withFragmentCache(view.blockFragmentCache)
-            .withOwnedContextViews(ownedContextViews)
-            .withInlineTextDecoration { [weak view] text in
-                guard let view else { return text }
-                return view.decorate(inlineText: text, theme: theme)
-            }
             .withBulletDrawing { context, line, lineOrigin, depth in
                 let style = markerStyle(of: line)
                 let column = ListMarkerLayout.column(lineOrigin: lineOrigin, font: style.font)

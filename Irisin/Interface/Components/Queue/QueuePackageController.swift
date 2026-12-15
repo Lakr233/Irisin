@@ -7,8 +7,6 @@
 //
 
 import AptRepository
-import Runestone
-import RunestoneLanguageSupport
 import UIKit
 
 /// One queued package, opened from its row on the queue page: what the
@@ -226,23 +224,23 @@ final class QueuePackageController: UIViewController, UITableViewDelegate {
         }
     }
 
-    /// Shells the bash grammar reads well enough to colour.
+    /// Shells the shell highlighter reads well enough to colour.
     private static let shells: Set<Substring> = ["sh", "bash", "dash", "ash", "zsh", "ksh"]
 
-    /// The bash grammar for a shell script, and nothing for any other
-    /// interpreter the first line names: the app carries no other grammar,
-    /// and bash's forced onto Perl would colour it wrong. A maintainer script
+    /// Shell highlighting for a shell script, and nothing for any other
+    /// interpreter the first line names: the app carries no other highlighter,
+    /// and shell's forced onto Perl would colour it wrong. A maintainer script
     /// is a shell script unless it says otherwise, so that is also what no
     /// first line means.
-    private static func language(of text: String) -> TreeSitterLanguage? {
+    static func language(of text: String) -> TextReaderController.Language? {
         let first = text.prefix(256).prefix { $0 != "\n" && $0 != "\r" }
-        guard first.hasPrefix("#!") else { return .bash }
+        guard first.hasPrefix("#!") else { return .shell }
         // `#!/bin/sh -e`, `#!/usr/bin/env bash`: the program, or what env runs
         let words = first.dropFirst(2).split(whereSeparator: \.isWhitespace)
-        guard var program = words.first?.split(separator: "/").last else { return .bash }
+        guard var program = words.first?.split(separator: "/").last else { return .shell }
         if program == "env", words.count > 1 {
             program = words[1]
         }
-        return shells.contains(program) ? .bash : nil
+        return shells.contains(program) ? .shell : nil
     }
 }

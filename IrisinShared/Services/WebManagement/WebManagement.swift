@@ -64,10 +64,6 @@ final class WebManagement {
         Bundle.main.resourceURL?.appendingPathComponent("WebUI", isDirectory: true)
     }
 
-    var isServing: Bool {
-        server != nil
-    }
-
     /// Serves with a fresh code. A server already up keeps its own.
     func start() {
         guard server == nil, starting == nil else { return }

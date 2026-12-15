@@ -25,7 +25,7 @@ final class GridView: UIView {
     var columnsOrigin: CGFloat = 0 {
         didSet {
             if oldValue != columnsOrigin {
-                markNeedsLayout()
+                setNeedsLayout()
             }
         }
     }
@@ -34,7 +34,7 @@ final class GridView: UIView {
     var titleHeight: CGFloat = 0 {
         didSet {
             if oldValue != titleHeight {
-                markNeedsLayout()
+                setNeedsLayout()
             }
         }
     }
@@ -238,7 +238,7 @@ final class GridView: UIView {
     func update(widths: [CGFloat], heights: [CGFloat]) {
         self.widths = widths
         self.heights = heights
-        markNeedsLayout()
+        setNeedsLayout()
     }
 
     /// Moves the column lines with the columns; nothing else is redrawn.
@@ -254,12 +254,12 @@ final class GridView: UIView {
     func setTheme(_ theme: MarkdownTheme) {
         self.theme = theme
         updateThemeColors()
-        markNeedsLayout()
+        setNeedsLayout()
     }
 
     func setHeaderRow(_ hasHeader: Bool) {
         hasHeaderRow = hasHeader
-        markNeedsLayout()
+        setNeedsLayout()
     }
 }
 

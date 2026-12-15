@@ -10,7 +10,7 @@ ROOT_DIR            := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 PROJECT             := $(ROOT_DIR)/Irisin.xcodeproj
 # Every build goes through the workspace: it holds the project and each
 # package under Packages/, and a package there stands in for a remote one of
-# the same name anywhere in the graph (Runestone, MarkdownView: vendored).
+# the same name anywhere in the graph (MarkdownView: vendored).
 WORKSPACE           := $(ROOT_DIR)/Irisin.xcworkspace
 SCHEME              := Irisin
 CLI_SCHEME          := irisin-cli
@@ -138,7 +138,7 @@ all: deb-all
 
 help:
 	@echo "Irisin:"
-	@echo "  harness     Run the IrisinKit and AptRepository tests on macOS (no device, no simulator)"
+	@echo "  harness     Run the IrisinKit, AptRepository and IrisinWeb tests on macOS (no device, no simulator)"
 	@echo "  test        Run the IrisinUnitTest bundle inside the app on the booted simulator"
 	@echo "  check       Validate the Xcode project and packaging inputs"
 	@echo "  build       Run the harness, then compile"
@@ -176,7 +176,7 @@ check:
 	@command -v ldid >/dev/null || { echo "error: ldid is required" >&2; exit 69; }
 	@command -v dpkg-deb >/dev/null || { echo "error: dpkg-deb is required" >&2; exit 69; }
 	@test -d "$(PROJECT)" || { echo "error: Irisin.xcodeproj is missing" >&2; exit 66; }
-	@"$(ROOT_DIR)/Scripts/check-gpu-entitlements.py" "$(ROOT_DIR)/Packaging/irisin.entitlements"
+	@"$(ROOT_DIR)/Scripts/check-gpu-entitlements.py" "$(ENTITLEMENTS)" "$(LAUNCHPAD_ENTITLEMENTS)"
 	@"$(ROOT_DIR)/Scripts/check-cli-entitlements.py" "$(ROOT_DIR)/Packaging/irisin.entitlements" "$(ROOT_DIR)/Packaging/irisin-cli.entitlements"
 	@"$(ROOT_DIR)/Scripts/check-launchd-paths.py" "$(LAUNCH_DAEMON)" --substituted-by "$(ROOT_DIR)/Scripts/package-deb.sh"
 	@test -f "$(WORKSPACE)/contents.xcworkspacedata" || { echo "error: Irisin.xcworkspace is missing" >&2; exit 66; }
@@ -234,8 +234,54 @@ check:
 		&& { echo "error: fonts and colors are design tokens (UIFont.rounded(.body), UIColor.swipeDelete) from Interface/DesignTokens/; no literal size, weight, color or asset colour at a call site" >&2; exit 65; } || true
 	@# The launchpad links nothing third-party, and the code it shares with
 	@# the app may not reach for the app's UI libraries either.
-	@grep -rnE '^import (SnapKit|Then|SPIndicator|AlertController|SDWebImage|OrderedCollections|LitextAnimation|Runestone[A-Za-z]*|PackageDepiction)$$' --include='*.swift' "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+	@grep -rnE '^import (SnapKit|Then|SPIndicator|AlertController|SDWebImage|OrderedCollections|LitextAnimation|PackageDepiction)$$' --include='*.swift' "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
 		&& { echo "error: IrisinShared/ and IrisinLaunchpad/ import no third-party or UI library: the launchpad links none (AGENTS.md)" >&2; exit 65; } || true
+	@# Menus are UIMenu, never UIAlertController(.actionSheet).
+	@grep -rnE 'preferredStyle:[[:space:]]*\.actionSheet' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		&& { echo "error: menus use UIMenu, not UIAlertController with preferredStyle: .actionSheet" >&2; exit 65; } || true
+	@# iOS 27 marks dismiss(animated:) NS_SWIFT_DISABLE_ASYNC; use dismissFinishing(animated:).
+	@grep -rnE 'await([[:space:]]+|[^;]*\.)dismiss\(animated:' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		&& { echo "error: do not await dismiss(animated:); use dismissFinishing(animated:)" >&2; exit 65; } || true
+	@# Maintainer scripts run as root: never mkdir -p (leaves parent dirs root-owned),
+	@# and always guard rebuildIconCache with IRISIN_INSTALLER_VERSION.
+	@grep -rnE 'mkdir[[:space:]]+-p' "$(ROOT_DIR)"/Packaging/*/postinst \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' \
+		&& { echo "error: Packaging/*/postinst must not use mkdir -p as root; create each missing level and chown to mobile" >&2; exit 65; } || true
+	@for postinst in "$(ROOT_DIR)"/Packaging/*/postinst; do \
+		grep -vE '^[[:space:]]*#' "$$postinst" | grep -qF 'IRISIN_INSTALLER_VERSION' \
+			|| { echo "error: $$postinst must guard rebuildIconCache with IRISIN_INSTALLER_VERSION" >&2; exit 65; }; \
+	done
+	@# No uikittools/launchctl dependencies and no home-screen tool spawns in Swift.
+	@grep -rnE 'uikittools|launchctl' "$(ROOT_DIR)"/Packaging/*/control \
+		&& { echo "error: Packaging/*/control must not reference uikittools or launchctl" >&2; exit 65; } || true
+	@grep -rnE '"(uicache|sbreload|killall)"' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		&& { echo "error: do not spawn uicache, sbreload, or killall; use IcliKit / kill(2) through irisin-install" >&2; exit 65; } || true
+	@# Colors live in Interface/DesignTokens/ only, never in asset catalog colorsets.
+	@hits="$$(find "$(ROOT_DIR)/Irisin/Resources/Assets.xcassets" "$(ROOT_DIR)/IrisinLaunchpad/Resources/Assets.xcassets" -name '*.colorset')"; \
+	if [[ -n "$$hits" ]]; then \
+		echo "error: colors live in Interface/DesignTokens/, not .colorset assets:" >&2; \
+		echo "$$hits" >&2; \
+		exit 65; \
+	fi
+	@# Main-actor service managers do not use locks, custom DispatchQueues, or actors
+	@# (SettingStore and AptRepositoryBootstrap's log queue are the sole nonisolated exceptions).
+	@grep -rnE 'NSLock|OSAllocatedUnfairLock|os_unfair_lock|DispatchQueue\(|(^|[[:space:]])actor[[:space:]]+[A-Za-z_]' --include='*.swift' "$(ROOT_DIR)/Irisin/Services" "$(ROOT_DIR)/IrisinShared/Services" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		| grep -vF "$(ROOT_DIR)/IrisinShared/Services/Common/SettingStore.swift:" \
+		| grep -vF "$(ROOT_DIR)/IrisinShared/Services/Common/AptRepositoryBootstrap.swift:" \
+		&& { echo "error: main-actor services must not use NSLock, OSAllocatedUnfairLock, os_unfair_lock, DispatchQueue, or actor" >&2; exit 65; } || true
+	@# No hardcoded install prefix literals in Swift outside bootstrap/layout/simulator files.
+	@grep -rnE '"/var/jb|"/private/preboot' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		| grep -vE '/(JailbreakRoot|BootstrapLayout|SimulatorDaemon|BootstrapSupport)\.swift:' \
+		&& { echo "error: do not hardcode /var/jb or /private/preboot in Swift; derive the root via BootstrapLayout/JailbreakRoot" >&2; exit 65; } || true
+	@# irisin-cli runs on iOS 15: AsyncParsableCommand links async-main runtime symbols unavailable on the floor.
+	@grep -rnE 'AsyncParsableCommand' --include='*.swift' "$(ROOT_DIR)/IrisinCLI" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		&& { echo "error: IrisinCLI must not use AsyncParsableCommand (unavailable on iOS 15)" >&2; exit 65; } || true
 	@grep -rnE 'UIActivityViewController\(|\.init\(activityItems:|[pP]opoverPresentationController' --include='*.swift' "$(ROOT_DIR)/Irisin" \
 		| grep -vF "$(ROOT_DIR)/Irisin/Interface/Components/ShareSheet/ShareSheet.swift:" \
 		&& { echo "error: the share sheet is ShareSheet.present(_:anchor:from:), which always gives the iPad's popover somewhere to point; no UIActivityViewController, .init(activityItems: or popover presentation controller at a call site. Packages/ is not searched: PackageDepiction's PhotoViewerController cannot reach it and points its own sheet at the button that was tapped" >&2; exit 65; } || true
@@ -297,13 +343,21 @@ check:
 		"$(ROOT_DIR)/IrisinInstall" \
 		"$(ROOT_DIR)/Packages"
 
-# The IrisinKit and AptRepository tests on the Mac. This is where a
+	@# Target dependency boundaries, entitlements, daemon plist, xcconfig, and vendored package invariants.
+	@test -x "$(ROOT_DIR)/Scripts/check-dependencies.py" || { echo "error: check-dependencies.py is not executable" >&2; exit 66; }
+	@"$(ROOT_DIR)/Scripts/check-dependencies.py" "$(ROOT_DIR)"
+	@# Every translatable string is translated across all locales with matching specifiers and knownRegions parity.
+	@test -x "$(ROOT_DIR)/Scripts/localize.py" || { echo "error: localize.py is not executable" >&2; exit 66; }
+	@"$(ROOT_DIR)/Scripts/localize.py" --check
+
+# The IrisinKit, AptRepository and IrisinWeb tests on the Mac. This is where a
 # malformed job that reaches an argv, a mis-spelled bootstrap path, a
-# catalogue query or a version comparison gets caught, and it needs neither
-# a device nor a simulator.
+# catalogue query, a version comparison or the web management cipher gets
+# caught, and it needs neither a device nor a simulator.
 harness:
 	swift test --package-path "$(PACKAGE_DIR)"
 	swift test --package-path "$(ROOT_DIR)/Packages/AptRepository"
+	swift test --package-path "$(ROOT_DIR)/Packages/IrisinWeb"
 
 # The app's own unit tests, linked into irisin.app on the booted simulator:
 # what only makes sense against the app's types (the downloader's byte

@@ -36,10 +36,6 @@ struct TableRowLimit: Equatable {
         hiddenRowCount = contentRows - visibleRowCount
     }
 
-    var isTruncated: Bool {
-        hiddenRowCount > 0
-    }
-
     /// The rows drawn inline: the header and the first visible rows.
     func visibleRows<Row>(of rows: [Row]) -> [Row] {
         Array(rows.prefix(rows.isEmpty ? 0 : 1 + visibleRowCount))

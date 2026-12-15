@@ -35,6 +35,7 @@ import json
 import os
 import plistlib
 import re
+import struct
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -160,6 +161,7 @@ class Page(HTMLParser):
         self.counts = dict.fromkeys(COUNTED, 0)
         self.ids = set()
         self.references = []
+        self.images = []  # (line, src, width, height)
         self.open = None
         self.depth = 0
         self.feed(read_text(path))
@@ -181,6 +183,8 @@ class Page(HTMLParser):
         for name in ("src", "href"):
             if name in attributes:
                 self.references.append((line, attributes[name].strip()))
+        if tag == "img" and "src" in attributes:
+            self.images.append((line, attributes["src"].strip(), attributes.get("width"), attributes.get("height")))
         for candidate in attributes.get("srcset", "").split(","):
             if candidate.split():
                 self.references.append((line, candidate.split()[0]))
@@ -341,12 +345,46 @@ class Manual:
                 where = target.relative_to(self.root)
                 self.report(page.path, line, f'{reference}: no id "{fragment}" in {where}')
 
+    def check_shots(self, page: Page, is_site):
+        """Every referenced shots/**/*.png must have a light/dark sibling and matching HTML dimensions."""
+        for line, src, attr_width, attr_height in page.images:
+            parts = urlsplit(src)
+            if parts.scheme or parts.netloc or src.startswith("//") or not parts.path:
+                continue
+            target = self.published(page.path, unquote(parts.path), is_site)
+            if target is None or not target.is_file():
+                continue
+            if "shots" not in target.parts or target.suffix.lower() != ".png":
+                continue
+            name = target.name
+            if name.endswith("-light.png"):
+                sibling = target.with_name(name[: -len("-light.png")] + "-dark.png")
+            elif name.endswith("-dark.png"):
+                sibling = target.with_name(name[: -len("-dark.png")] + "-light.png")
+            else:
+                sibling = None
+                self.report(page.path, line, f"{src}: screenshot name must end in -light.png or -dark.png")
+            if sibling is not None and not sibling.is_file():
+                self.report(page.path, line, f"{src}: missing paired screenshot {sibling.name}")
+            header = target.read_bytes()[:24]
+            if len(header) < 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
+                self.report(page.path, line, f"{src}: not a valid PNG (missing IHDR)")
+                continue
+            width, height = struct.unpack(">II", header[16:24])
+            if attr_width != str(width) or attr_height != str(height):
+                self.report(
+                    page.path,
+                    line,
+                    f'{src}: width/height attributes are {attr_width}x{attr_height}, PNG IHDR is {width}x{height}',
+                )
+
     def check_page(self, path: Path, language, is_site=False) -> Page:
         page = self.page(path)
         if page.lang != language:
             self.report(path, page.lang_line, f'lang is "{page.lang or ""}", expected "{language}"')
         self.check_controls(page, language)
         self.check_references(page, is_site)
+        self.check_shots(page, is_site)
         return page
 
     def check(self):

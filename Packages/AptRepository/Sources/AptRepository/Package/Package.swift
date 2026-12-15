@@ -153,17 +153,6 @@ public struct Package: Codable, Hashable, Identifiable, Sendable {
 
     // MARK: - Architecture
 
-    /// What the newest version's `Provides:` offers, parsed on its own.
-    /// The whole-package parse gives up on any malformed relationship
-    /// field, so reaching this through it would drop a package's virtual
-    /// names over an unrelated bad `Depends:`.
-    public var provides: [PackageRequirementGroup.Clause.Term] {
-        guard let value = latestMetadata?["provides"],
-              let group = PackageRequirementGroup(value: value, type: .provides)
-        else { return [] }
-        return group.requirements.flatMap(\.elements)
-    }
-
     /// The dpkg architectures the newest version was built for. `all` fits
     /// every bootstrap; a missing field is taken as `all`, the way dpkg does.
     public var architectures: [String] {

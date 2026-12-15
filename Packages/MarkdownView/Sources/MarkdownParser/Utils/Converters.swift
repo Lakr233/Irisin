@@ -239,7 +239,6 @@ public enum MarkdownNodeType: String, Sendable {
     case item
     case codeBlock = "code_block"
     case htmlBlock = "html_block"
-    case customBlock = "custom_block"
     case paragraph
     case heading
     case thematicBreak = "thematic_break"
@@ -248,12 +247,10 @@ public enum MarkdownNodeType: String, Sendable {
     case lineBreak = "linebreak"
     case code
     case html = "html_inline"
-    case customInline = "custom_inline"
     case emphasis = "emph"
     case strong
     case link
     case image
-    case inlineAttributes = "attribute"
     case none = "NONE"
     case unknown = "<unknown>"
 
@@ -290,36 +287,5 @@ struct UnsafeNodeSequence: Sequence {
 
     func makeIterator() -> Iterator {
         .init(node)
-    }
-}
-
-/// Extension node types are not exported in `cmark_gfm_extensions`,
-/// so we need to look for them in the symbol table
-struct ExtensionNodeTypes {
-    let CMARK_NODE_TABLE: cmark_node_type
-    let CMARK_NODE_TABLE_ROW: cmark_node_type
-    let CMARK_NODE_TABLE_CELL: cmark_node_type
-    let CMARK_NODE_STRIKETHROUGH: cmark_node_type
-
-    static let shared = ExtensionNodeTypes()
-
-    init() {
-        func findNodeType(_ name: String, in handle: UnsafeMutableRawPointer!) -> cmark_node_type? {
-            guard let symbol = dlsym(handle, name) else {
-                return nil
-            }
-            return symbol.assumingMemoryBound(to: cmark_node_type.self).pointee
-        }
-
-        let handle = dlopen(nil, RTLD_LAZY)
-
-        CMARK_NODE_TABLE = findNodeType("CMARK_NODE_TABLE", in: handle) ?? CMARK_NODE_NONE
-        CMARK_NODE_TABLE_ROW = findNodeType("CMARK_NODE_TABLE_ROW", in: handle) ?? CMARK_NODE_NONE
-        CMARK_NODE_TABLE_CELL =
-            findNodeType("CMARK_NODE_TABLE_CELL", in: handle) ?? CMARK_NODE_NONE
-        CMARK_NODE_STRIKETHROUGH =
-            findNodeType("CMARK_NODE_STRIKETHROUGH", in: handle) ?? CMARK_NODE_NONE
-
-        dlclose(handle)
     }
 }

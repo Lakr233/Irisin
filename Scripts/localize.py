@@ -3,6 +3,7 @@
 
     Scripts/localize.py extract <dir> [locale ...]
     Scripts/localize.py merge <dir>
+    Scripts/localize.py --check
 
 `extract` writes `<dir>/<locale>.json` with every string that locale is
 missing, from the two string catalogs and the Settings.bundle page:
@@ -224,7 +225,87 @@ def merge(directory):
     return 1 if refused else 0
 
 
+def normalize_positional(text):
+    """Canonicalize sequential %@/%lld specifiers to %1$@/%2$lld for en-vs-key parity."""
+    index = 0
+
+    def replace(match):
+        nonlocal index
+        if match.group(2) == "%":
+            return "%%"
+        index += 1
+        position = match.group(1)
+        return f"%{position or index}${match.group(2)}"
+
+    return SPECIFIER.sub(replace, text)
+
+
+def check():
+    errors = []
+
+    # 1. Zero missing strings and format specifier parity across all configured LOCALES.
+    for identifier, source, _reference, _comment, present in sources():
+        expected_specifiers = specifiers(source)
+        for locale in LOCALES:
+            value = present.get(locale)
+            if not value:
+                errors.append(f"missing {locale} translation for {identifier!r}")
+                continue
+            actual_specifiers = specifiers(value)
+            if actual_specifiers != expected_specifiers:
+                errors.append(
+                    f"specifier mismatch in {locale} for {identifier!r}: "
+                    f"{actual_specifiers} != {expected_specifiers}"
+                )
+
+    # 2. Normalized en == key for Localizable.xcstrings (InfoPlist keys are plist keys, not English prose).
+    _, localizable = read_catalog(CATALOGS["Localizable"])
+    for key, entry in localizable["strings"].items():
+        if not key or entry.get("shouldTranslate") is False:
+            continue
+        en_value = unit_value(entry, "en")
+        if en_value is not None and en_value != key:
+            if (
+                specifiers(en_value) != specifiers(key)
+                or normalize_positional(en_value) != normalize_positional(key)
+            ):
+                errors.append(
+                    f"Localizable en value drifted from key: key={key!r}, en={en_value!r} "
+                    "(change the English key in Swift and every catalog instead of editing en alone)"
+                )
+
+    # 3. project.pbxproj knownRegions stays in sync with LOCALES (+ en, Base).
+    pbx_path = os.path.join(ROOT, "Irisin.xcodeproj", "project.pbxproj")
+    with open(pbx_path, encoding="utf-8") as handle:
+        pbx = handle.read()
+    match = re.search(r"knownRegions\s*=\s*\((.*?)\);", pbx, re.S)
+    if not match:
+        errors.append("Irisin.xcodeproj/project.pbxproj: knownRegions not found")
+    else:
+        regions = {
+            item.strip().strip('"')
+            for item in match.group(1).split(",")
+            if item.strip()
+        }
+        expected_regions = set(LOCALES) | {"en", "Base"}
+        missing_regions = sorted(expected_regions - regions)
+        extra_regions = sorted(regions - expected_regions)
+        if missing_regions:
+            errors.append(f"project.pbxproj knownRegions missing locales: {', '.join(missing_regions)}")
+        if extra_regions:
+            errors.append(f"project.pbxproj knownRegions has unlisted locales: {', '.join(extra_regions)}")
+
+    for error in errors:
+        print(f"error: {error}", file=sys.stderr)
+    if errors:
+        print(f"error: {len(errors)} localization issue(s)", file=sys.stderr)
+        return 65
+    return 0
+
+
 def main(argv):
+    if len(argv) == 2 and argv[1] == "--check":
+        return check()
     if len(argv) >= 3 and argv[1] == "extract":
         extract(argv[2], argv[3:] or LOCALES)
         return 0

@@ -32,7 +32,7 @@ extension TableView {
     /// keeps the cells, so a selection elsewhere in the table survives it.
     func updateSelectionGroup() {
         let cells = cellViews
-        let columns = max(1, display.rows.first?.count ?? 1)
+        let columns = max(1, visibleRows.first?.count ?? 1)
         cellPositions = Dictionary(
             uniqueKeysWithValues: cells.enumerated().map { index, cell in
                 (ObjectIdentifier(cell), TableCellPosition(row: index / columns, column: index % columns))
@@ -66,7 +66,7 @@ extension TableView {
         var rows = selected.keys.sorted().map { row in
             columnRange.map { selected[row]?[$0] ?? "" }
         }
-        if selected[0] == nil, let header = display.rows.first {
+        if selected[0] == nil, let header = visibleRows.first {
             rows.insert(columnRange.map { column in
                 sourceMarkdown(atDisplayRow: 0, column: column)
                     ?? header[safe: column].map(TableExport.plainText)
@@ -81,8 +81,7 @@ extension TableView {
     /// The Markdown a drawn cell was parsed from, or nil for a table given
     /// only its rendered cells.
     func sourceMarkdown(atDisplayRow row: Int, column: Int) -> String? {
-        let sourceRow = row == 0 ? 0 : display.sourceRowIndices[safe: row - 1].map { $0 + 1 }
-        guard let sourceRow, let cell = sourceRows?[safe: sourceRow]?.cells[safe: column] else { return nil }
+        guard row < visibleRows.count, let cell = sourceRows?[safe: row]?.cells[safe: column] else { return nil }
         return TableExport.markdownSource(cell.content)
     }
 

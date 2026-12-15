@@ -6,7 +6,6 @@
 import Litext
 
 final class LineNumberView: UIView {
-    typealias EdgeInsets = UIEdgeInsets
     private static var defaultTextColor: UIColor {
         .secondaryLabel
     }
@@ -14,7 +13,7 @@ final class LineNumberView: UIView {
     var lineCount: Int = 1 {
         didSet {
             guard oldValue != lineCount else { return }
-            markNeedsDisplay()
+            setNeedsDisplay()
             invalidateSize()
         }
     }
@@ -22,7 +21,7 @@ final class LineNumberView: UIView {
     var font: UIFont = .monospacedSystemFont(ofSize: 12, weight: .regular) {
         didSet {
             guard oldValue != font else { return }
-            markNeedsDisplay()
+            setNeedsDisplay()
             invalidateSize()
         }
     }
@@ -30,14 +29,14 @@ final class LineNumberView: UIView {
     var textColor: UIColor = defaultTextColor {
         didSet {
             guard oldValue != textColor else { return }
-            markNeedsDisplay()
+            setNeedsDisplay()
         }
     }
 
-    var padding: EdgeInsets = .init(top: 8, left: 8, bottom: 8, right: 8) {
+    var padding: UIEdgeInsets = .init(top: 8, left: 8, bottom: 8, right: 8) {
         didSet {
             guard oldValue != padding else { return }
-            markNeedsDisplay()
+            setNeedsDisplay()
             invalidateSize()
         }
     }
@@ -47,14 +46,14 @@ final class LineNumberView: UIView {
     var lineSpacing: CGFloat = 0 {
         didSet {
             guard oldValue != lineSpacing else { return }
-            markNeedsDisplay()
+            setNeedsDisplay()
         }
     }
 
     var contentHeight: CGFloat = 0 {
         didSet {
             guard oldValue != contentHeight else { return }
-            markNeedsDisplay()
+            setNeedsDisplay()
             invalidateSize()
         }
     }
