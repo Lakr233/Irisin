@@ -187,9 +187,10 @@ check:
 	done
 	@test -f "$(CONTROL_TEMPLATE)" || { echo "error: Debian control template is missing" >&2; exit 66; }
 	@test -f "$(PACKAGE_DIR)/Package.swift" || { echo "error: Packages/IrisinKit/Package.swift is missing" >&2; exit 66; }
-	@for script in "$(DEB_PACKAGER)" "$(DEB_VERIFIER)" "$(APPLETV_PACKAGER)" "$(APPLETV_VERIFIER)" "$(WEBUI_BUILDER)" "$(FLOOR_AUDIT)" "$(FLOOR_IMPORTS)" "$(VERSION_APPLIER)" "$(XCODEBUILD_WRAPPER)" "$(DEVICE_INSTALLER)"; do \
+	@for script in "$(DEB_PACKAGER)" "$(DEB_VERIFIER)" "$(APPLETV_PACKAGER)" "$(APPLETV_VERIFIER)" "$(WEBUI_BUILDER)" "$(FLOOR_AUDIT)" "$(FLOOR_IMPORTS)" "$(VERSION_APPLIER)" "$(XCODEBUILD_WRAPPER)" "$(ROOT_DIR)/Scripts/check-run-xcodebuild.sh" "$(DEVICE_INSTALLER)"; do \
 		test -x "$$script" || { echo "error: $$script is not executable" >&2; exit 66; }; \
 	done
+	@"$(ROOT_DIR)/Scripts/check-run-xcodebuild.sh"
 	@for xcconfig in Version Base Size Development Release; do \
 		test -f "$(CONFIG_DIR)/$$xcconfig.xcconfig" || { echo "error: Configuration/$$xcconfig.xcconfig is missing" >&2; exit 66; }; \
 	done
