@@ -1,36 +1,26 @@
-//
-//  TableTapControl.swift
-//  MarkdownView
-//
-
-import Foundation
-import UIKit
-
-/// A tappable region of a table, such as a sortable header, whose hit area can be larger
-/// than what it draws.
-///
-/// The glyph sits in `glyphFrame`, in the control's own coordinates, so
-/// the table decides where it goes.
+/// Tappable table control whose hit area can exceed the glyph drawn in `glyphFrame`.
 final class TableTapControl: UIControl {
     var handler: (() -> Void)?
-
     private let imageView = UIImageView()
-
     var glyphFrame: CGRect = .zero {
-        // Set on every layout pass, so an unchanged one is left alone.
         didSet {
-            guard oldValue != glyphFrame else { return }
-            imageView.frame = glyphFrame
+            if oldValue != glyphFrame {
+                imageView.frame = glyphFrame
+            }
         }
+    }
+
+    var symbolImage: UIImage? {
+        imageView.image
     }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        addSubview(imageView)
         backgroundColor = .clear
         imageView.contentMode = .center
         imageView.tintColor = .label
         imageView.isUserInteractionEnabled = false
-        addSubview(imageView)
         isAccessibilityElement = true
         accessibilityTraits = .button
         addTarget(self, action: #selector(fire), for: .touchUpInside)
@@ -41,21 +31,18 @@ final class TableTapControl: UIControl {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// Draws the SF Symbol `name`, or nothing for nil.
     func setSymbol(_ name: String?) {
-        guard let name else {
-            imageView.image = nil
-            return
-        }
-        let configuration = UIImage.SymbolConfiguration(
-            pointSize: TableHeaderAccessory.glyphSize - 2,
-            weight: .medium
-        )
-        imageView.image = UIImage(systemName: name, withConfiguration: configuration)
+        guard let name else { imageView.image = nil; return }
+        let size = TableHeaderAccessory.glyphSize - 2
+        imageView.image = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: .medium))
     }
 
     func setAccessibleTitle(_ title: String?) {
         accessibilityLabel = title
+    }
+
+    func performTap() {
+        handler?()
     }
 
     @objc private func fire() {

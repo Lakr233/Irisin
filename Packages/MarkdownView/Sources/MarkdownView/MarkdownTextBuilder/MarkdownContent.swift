@@ -1,28 +1,9 @@
-//
-//  MarkdownContent.swift
-//  MarkdownView
-//
-//  Created by 秋星桥 on 7/5/25.
-//
-
 import Foundation
 import LRUCache
 import MarkdownParser
 
-/// Parsed markdown, ready for display in ``MarkdownTextView``.
-///
-/// Build one off the main thread for streaming scenarios, or use
-/// ``init(markdown:theme:locale:)`` for one-shot rendering.
+/// Parsed and pre-rendered markdown ready for display in ``MarkdownTextView``.
 public final class MarkdownContent: @unchecked Sendable {
-    /// What a rendered piece of body text depends on.
-    ///
-    /// The font and colour are held as themselves rather than as a formatted
-    /// description of them. Describing them cost more than every other part of
-    /// rendering the text put together, and it also made two colours that
-    /// happen to resolve alike today share one entry — which hands a caller
-    /// asking for a dynamic colour a copy frozen in the current appearance.
-    /// Fonts and colours are immutable once handed to a theme, so a key holding
-    /// them can cross the actor boundary the cache requires.
     private struct InlineRenderCacheKey: Hashable, @unchecked Sendable {
         let text: String
         let localeIdentifier: String
@@ -30,14 +11,28 @@ public final class MarkdownContent: @unchecked Sendable {
         let color: UIColor
     }
 
-    /// Rendered body text, shared by every content rather than owned by one.
-    ///
-    /// Streaming builds a fresh ``MarkdownContent`` for each token, so a cache
-    /// living on the instance never saw a second lookup in the one situation it
-    /// exists for. Shared, a stream re-renders only the paragraph that grew.
-    /// Bounded by entry count, and cleared under memory pressure by `LRUCache`.
-    @MainActor private static let inlineRenderCache =
-        LRUCache<InlineRenderCacheKey, NSAttributedString>(countLimit: 4096)
+    @MainActor private static let inlineRenderCache = LRUCache<InlineRenderCacheKey, NSAttributedString>(countLimit: 4096)
+    private static let perContentCacheLimit = 4
+
+    @MainActor
+    struct CachedDocumentRender {
+        let document: NSAttributedString
+        let fragmentCache: BlockFragmentCache
+        let hasBlockquotes: Bool
+    }
+
+    @MainActor
+    enum CachedRender {
+        case document(CachedDocumentRender)
+        case pureBlocks([NSAttributedString?])
+    }
+
+    /// Main-actor-only box so nonisolated `init(blocks:locale:)` pays zero allocation cost.
+    private final class RenderCacheStorage {
+        var entries: [(theme: MarkdownTheme, decorationKey: AnyHashable, entry: CachedRender)] = []
+    }
+
+    private var renderCacheStorage: RenderCacheStorage?
 
     public let blocks: [MarkdownBlockNode]
     public let locale: Locale
@@ -50,64 +45,76 @@ public final class MarkdownContent: @unchecked Sendable {
         self.locale = locale
     }
 
-    public init(
-        parserResult: MarkdownParser.ParseResult,
-        theme _: MarkdownTheme,
-        locale: Locale = .autoupdatingCurrent
-    ) {
+    @MainActor
+    public init(parserResult: MarkdownParser.ParseResult, theme _: MarkdownTheme = .default, locale: Locale = .autoupdatingCurrent) {
         blocks = parserResult.document
         self.locale = locale
     }
 
-    /// Parses markdown text and pre-renders it in one step.
     @MainActor
-    public convenience init(
-        markdown: String,
-        theme: MarkdownTheme = .default,
-        locale: Locale = .autoupdatingCurrent
-    ) {
-        self.init(
-            parserResult: MarkdownParser().parse(markdown),
-            theme: theme,
-            locale: locale
-        )
+    public convenience init(markdown: String, theme: MarkdownTheme = .default, locale: Locale = .autoupdatingCurrent) {
+        self.init(parserResult: MarkdownParser().parse(markdown), theme: theme, locale: locale)
     }
 
     public init() {
-        blocks = .init()
+        blocks = []
         locale = .autoupdatingCurrent
     }
 
     @MainActor
     func cachedBodyText(_ text: String, theme: MarkdownTheme) -> NSAttributedString {
-        let key = InlineRenderCacheKey(
-            text: text,
-            localeIdentifier: locale.identifier,
-            font: theme.fonts.body,
-            color: theme.colors.body
-        )
-        if let cached = Self.inlineRenderCache.value(forKey: key) {
-            return cached
+        let key = InlineRenderCacheKey(text: text, localeIdentifier: locale.identifier, font: theme.fonts.body, color: theme.colors.body)
+        return Self.inlineRenderCache.getOrSet(key) {
+            let rendered = NSMutableAttributedString(string: text, attributes: [.font: theme.fonts.body, .foregroundColor: theme.colors.body])
+            MarkdownContentLocale.resolveFonts(in: rendered, fallbackLocale: locale)
+            return rendered.copy() as! NSAttributedString
         }
+    }
 
-        let rendered = NSMutableAttributedString(
-            string: text,
-            attributes: [
-                .font: theme.fonts.body,
-                .foregroundColor: theme.colors.body,
-            ]
-        )
-        // Resolve the fallback font here, once per distinct piece of text,
-        // rather than leaving it to the pass over the finished document.
-        // The body font covers no CJK and no emoji, so that pass was asking
-        // CoreText for a substitute for the same runs on every rebuild — a
-        // third of the cost of a streaming update. With the font resolved, the
-        // language attribute has done its job for most scripts — and carrying
-        // it into the document triples the cost of building a framesetter,
-        // which is paid again on every rebuild.
-        MarkdownContentLocale.resolveFonts(in: rendered, fallbackLocale: locale)
-        let cached = rendered.copy() as! NSAttributedString
-        Self.inlineRenderCache.setValue(cached, forKey: key)
-        return cached
+    @MainActor
+    func cachedRender(theme: MarkdownTheme, decorationKey: AnyHashable) -> CachedRender? {
+        renderCacheStorage?.entries.first { $0.theme == theme && $0.decorationKey == decorationKey }?.entry
+    }
+
+    @MainActor
+    func cachedDocumentRender(theme: MarkdownTheme, decorationKey: AnyHashable) -> CachedDocumentRender? {
+        guard case let .document(render) = cachedRender(theme: theme, decorationKey: decorationKey) else { return nil }
+        return render
+    }
+
+    @MainActor
+    func cachedPureBlock(at index: Int, theme: MarkdownTheme, decorationKey: AnyHashable) -> NSAttributedString? {
+        guard case let .pureBlocks(fragments) = cachedRender(theme: theme, decorationKey: decorationKey), fragments.indices.contains(index) else { return nil }
+        return fragments[index]
+    }
+
+    @MainActor
+    func storeRender(_ entry: CachedRender, theme: MarkdownTheme, decorationKey: AnyHashable) {
+        let storage = renderCacheStorage ?? {
+            let created = RenderCacheStorage()
+            renderCacheStorage = created
+            return created
+        }()
+        if let index = storage.entries.firstIndex(where: { $0.theme == theme && $0.decorationKey == decorationKey }) {
+            storage.entries[index].entry = entry
+            return
+        }
+        if storage.entries.count >= Self.perContentCacheLimit {
+            storage.entries.removeFirst()
+        }
+        storage.entries.append((theme, decorationKey, entry))
+    }
+
+    @MainActor
+    func invalidateRenderCache() {
+        renderCacheStorage = nil
+    }
+
+    @MainActor
+    public func prewarm(theme: MarkdownTheme = .default) {
+        guard !blocks.isEmpty else { return }
+        let key = MarkdownTextView.defaultInlineDecorationCacheKey
+        guard cachedRender(theme: theme, decorationKey: key) == nil else { return }
+        TextBuilder.prewarm(content: self, theme: theme, decorationKey: key)
     }
 }

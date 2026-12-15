@@ -1053,7 +1053,7 @@
 			repositoryURL = "https://github.com/apple/swift-collections.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.7.3;
+				minimumVersion = 1.7.7;
 			};
 		};
 		CA6000000000000000000001 /* XCRemoteSwiftPackageReference "SnapKit" */ = {
@@ -1085,7 +1085,7 @@
 			repositoryURL = "https://github.com/Lakr233/Litext";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 3.6.5;
+				minimumVersion = 3.8.2;
 			};
 		};
 		CA6000000000000000000009 /* XCRemoteSwiftPackageReference "Dog" */ = {
@@ -1101,7 +1101,7 @@
 			repositoryURL = "https://github.com/Lakr233/AlertController";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 3.0.0;
+				minimumVersion = 3.0.1;
 			};
 		};
 		CA600000000000000000000D /* XCRemoteSwiftPackageReference "swift-argument-parser" */ = {

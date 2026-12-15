@@ -1,112 +1,121 @@
-//
-//  Created by ktiays on 2025/1/27.
-//  Copyright (c) 2025 ktiays. All rights reserved.
-//
-
-import Litext
 import MarkdownParser
 
-/// `naturalWidths` stretched evenly to fill `availableWidth` less
-/// `outerPadding` on each side, or as they are when they already fill it.
-func fittedTableColumnWidths(
-    _ naturalWidths: [CGFloat],
-    to availableWidth: CGFloat,
-    outerPadding: CGFloat
-) -> [CGFloat] {
-    guard !naturalWidths.isEmpty, availableWidth.isFinite, availableWidth > 0 else {
-        return naturalWidths
+func fittedTableColumnWidths(_ naturalWidths: [CGFloat], to availableWidth: CGFloat, outerPadding: CGFloat) -> [CGFloat] {
+    guard !naturalWidths.isEmpty, availableWidth.isFinite, availableWidth > 0 else { return naturalWidths }
+    let minimum = max(0, availableWidth - outerPadding * 2)
+    let extra = minimum - naturalWidths.reduce(0, +)
+    guard extra > 0 else { return naturalWidths }
+    let perColumn = extra / CGFloat(naturalWidths.count)
+    var fitted = naturalWidths.map { $0 + perColumn }
+    if let last = fitted.indices.last {
+        fitted[last] += minimum - fitted.reduce(0, +)
     }
+    return fitted
+}
 
-    let naturalWidth = naturalWidths.reduce(0, +)
-    let minimumColumnsWidth = max(0, availableWidth - outerPadding * 2)
-    let extraWidth = minimumColumnsWidth - naturalWidth
-    guard extraWidth > 0 else { return naturalWidths }
-
-    let extraWidthPerColumn = extraWidth / CGFloat(naturalWidths.count)
-    var fittedWidths = naturalWidths.map { $0 + extraWidthPerColumn }
-    if let lastIndex = fittedWidths.indices.last {
-        fittedWidths[lastIndex] += minimumColumnsWidth - fittedWidths.reduce(0, +)
+extension TextLabel.HighlightRegion {
+    @MainActor
+    func dispatchLink(to handler: ((LinkPayload, NSRange, CGPoint) -> Void)?, from label: TextLabelView, in targetView: UIView?, at location: CGPoint) {
+        let point = targetView.map { label.convert(location, to: $0) } ?? location
+        if let url = attributes[.link] as? URL {
+            handler?(.url(url), stringRange, point)
+        } else if let string = attributes[.link] as? String {
+            handler?(.string(string), stringRange, point)
+        }
     }
-    return fittedWidths
 }
 
 final class TableView: UIView {
     typealias Rows = [NSAttributedString]
 
-    // MARK: - Constants
-
     let tableViewPadding: CGFloat = 2
     let layoutMetrics = TableLayoutMetrics.compact
 
-    // MARK: - UI Components
+    lazy var scrollView = HorizontalScrollView()
+    private lazy var gridView = GridView()
+    lazy var titleLabel = TableTitleLabel()
+    lazy var copyControl: TableTapControl = makeTitleControl(symbol: TableSymbol.copy, title: TableTitleText.copy) { [weak self] in self?.copyTable() }
+    lazy var expandControl: TableTapControl = makeTitleControl(symbol: TableSymbol.expand, title: TableTitleText.expand) { [weak self] in self?.openFullTable() }
 
-    private lazy var scrollView: HorizontalClippingScrollView = .init()
-
-    /// The border, title bar, row backgrounds and lines, which stay put
-    /// while the columns scroll beneath them.
-    private lazy var gridView: GridView = .init()
-
-    /// The bar above the rows naming the table, with its buttons.
-    lazy var titleLabel: TableTitleLabel = .init()
-    lazy var copyControl: TableTapControl = makeTitleControl(
-        symbol: TableSymbol.copy,
-        title: TableTitleText.copy
-    ) { [weak self] in self?.copyTable() }
-    lazy var expandControl: TableTapControl = makeTitleControl(
-        symbol: TableSymbol.expand,
-        title: TableTitleText.expand
-    ) { [weak self] in self?.openFullTable() }
-
-    // MARK: - Properties
-
-    /// Every row, header first, as given: what copying the table yields
-    /// and what the full-table sheet shows.
     private(set) var contents: [Rows] = []
     private(set) var columnAlignments: [RawTableColumnAlignment] = []
-    /// The rows drawn inline, capped by `TableRowLimit`.
-    private(set) var visibleRows: [Rows] = []
+    let mode: TableViewMode
+    private(set) var display = TableDisplay(contents: [], mode: .inline, sort: nil)
+    private(set) var sort: TableSort?
+    private(set) var theme: MarkdownTheme = .default
+    private(set) var sortControls: [TableTapControl] = []
+    private(set) var sourceRows: [RawTableRow]?
 
     private var cellManager = TableViewCellManager()
-    /// One view per column, holding that column's cells. A resize moves
-    /// these rather than every cell: a cell keeps its place in its column's
-    /// view however wide the column grows.
-    private var columnViews: [UIView] = []
-    private var widths: [CGFloat] = []
-    private var heights: [CGFloat] = []
-    private(set) var theme: MarkdownTheme = .default
+    private var columnViews: [UIView] = [], widths: [CGFloat] = [], heights: [CGFloat] = []
+    private var renderedSource: RenderedSource?
+
     weak var textSelectionDelegate: TextLabelViewDelegate?
     var linkHandler: ((LinkPayload, NSRange, CGPoint) -> Void)?
+    var expandHandler: ((TableView) -> Void)?
+    var sortHandler: ((TableView) -> Void)?
 
-    /// The parsed rows the cells were rendered from, which Copy writes back
-    /// as Markdown. Nil for a table given only its rendered cells.
-    var sourceRows: [RawTableRow]?
-
-    /// The cells as one selection, row by row, so a drag can run from one
-    /// cell into the next.
     let selectionGroup = TextSelectionGroup()
-    /// Where each cell sits among the rows drawn.
     var cellPositions: [ObjectIdentifier: TableCellPosition] = [:]
 
-    // MARK: - Computed Properties
-
-    private var numberOfRows: Int {
-        visibleRows.count
+    var lastRestyledCellCount: Int {
+        cellManager.lastRestyledCellCount
     }
 
-    /// The cells drawn, row by row.
     var cellViews: [TextLabelView] {
         cellManager.cells
+    }
+
+    private var numberOfRows: Int {
+        display.rows.count
     }
 
     private var numberOfColumns: Int {
         contents.first?.count ?? 0
     }
 
-    // MARK: - Initialization
+    private var columnsInset: CGFloat {
+        tableViewPadding + theme.table.borderWidth
+    }
 
-    override init(frame: CGRect) {
+    private var rowsHeight: CGFloat {
+        heights.reduce(0, +)
+    }
+
+    var titleHeight: CGFloat {
+        mode == .inline ? titleLabel.barHeight : 0
+    }
+
+    var intrinsicContentHeight: CGFloat {
+        ceil(titleHeight + rowsHeight) + tableViewPadding * 2
+    }
+
+    var naturalContentWidth: CGFloat {
+        widths.reduce(0, +) + columnsInset * 2
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: Self.noIntrinsicMetric, height: intrinsicContentHeight)
+    }
+
+    init(frame: CGRect, mode: TableViewMode) {
+        self.mode = mode
         super.init(frame: frame)
-        configureSubviews()
+        configureSelectionGroup()
+        addSubview(gridView)
+        addSubview(scrollView)
+        scrollView.delegate = self
+        if mode == .inline {
+            ([titleLabel, copyControl, expandControl] as [UIView]).forEach { addSubview($0) }
+        }
+    }
+
+    override convenience init(frame: CGRect) {
+        self.init(frame: frame, mode: .inline)
+    }
+
+    convenience init(mode: TableViewMode) {
+        self.init(frame: .zero, mode: mode)
     }
 
     @available(*, unavailable)
@@ -114,44 +123,8 @@ final class TableView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    // MARK: - Setup
-
-    private func configureSubviews() {
-        configureSelectionGroup()
-        addSubview(gridView)
-        scrollView.showsVerticalScrollIndicator = false
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.backgroundColor = .clear
-        scrollView.delegate = self
-        addSubview(scrollView)
-        for view in [titleLabel, copyControl, expandControl] as [UIView] {
-            addSubview(view)
-        }
-    }
-
-    /// How far the columns are scrolled from their start.
-    private var scrollOffset: CGFloat {
-        scrollView.contentOffset.x
-    }
-
-    /// Where the columns start: inside the border.
-    private var columnsInset: CGFloat {
-        tableViewPadding + theme.table.borderWidth
-    }
-
-    /// The title bar's height.
-    var titleHeight: CGFloat {
-        titleLabel.barHeight
-    }
-
-    private var rowsHeight: CGFloat {
-        heights.reduce(0, +)
-    }
-
-    func setContents(
-        _ contents: [Rows],
-        columnAlignments: [RawTableColumnAlignment] = []
-    ) {
+    func setContents(_ contents: [Rows], columnAlignments: [RawTableColumnAlignment] = []) {
+        guard !contentsEqual(self.contents, contents) || self.columnAlignments != columnAlignments else { return }
         self.contents = contents
         self.columnAlignments = columnAlignments
         configureCells()
@@ -161,50 +134,38 @@ final class TableView: UIView {
     func setTheme(_ theme: MarkdownTheme) {
         guard self.theme != theme else { return }
         self.theme = theme
-        updateThemeAppearance()
+        gridView.setTheme(theme)
+        cellManager.setTheme(theme)
+        titleLabel.setTheme(theme)
         guard !contents.isEmpty else { return }
         configureCells()
         setNeedsLayout()
     }
 
-    private func updateThemeAppearance() {
-        gridView.setTheme(theme)
-        cellManager.setTheme(theme)
-        titleLabel.setTheme(theme)
+    func applySort(_ sort: TableSort?) {
+        guard mode == .sheet, self.sort != sort else { return }
+        self.sort = sort
+        guard !contents.isEmpty else { return }
+        configureCells()
+        setNeedsLayout()
+        sortHandler?(self)
     }
 
-    // MARK: - Layout
+    func openFullTable() {
+        if let expandHandler {
+            expandHandler(self)
+        } else {
+            TableSheetPresenter.present(self)
+        }
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         layoutContent()
     }
 
-    private func layoutContent() {
-        let inset = columnsInset
-        scrollView.frame = CGRect(
-            x: inset,
-            y: tableViewPadding + titleHeight,
-            width: max(0, bounds.width - inset * 2),
-            height: rowsHeight
-        )
-        let layoutWidths = fittedTableColumnWidths(
-            widths,
-            to: scrollView.frame.width,
-            outerPadding: 0
-        )
-        let contentSize = CGSize(width: layoutWidths.reduce(0, +), height: rowsHeight)
-        scrollView.contentSize = contentSize
-
-        gridView.frame = bounds
-        gridView.padding = tableViewPadding
-        gridView.titleHeight = titleHeight
-        gridView.columnsOrigin = inset
-        gridView.update(widths: layoutWidths, heights: heights)
-        gridView.setScrollOffset(scrollOffset)
-
-        layoutCells(using: layoutWidths)
-        layoutTitleBar()
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        isUserInteractionEnabled && !isHidden && alpha > 0.01 && bounds.contains(point) ? interactionTarget(at: point, event: event) : nil
     }
 
     func interactionTarget(at point: CGPoint, event: UIEvent? = nil) -> UIView? {
@@ -212,37 +173,45 @@ final class TableView: UIView {
             return control
         }
         for cell in cellManager.cells.reversed() {
-            let cellPoint = cell.convert(point, from: self)
-            guard cell.bounds.contains(cellPoint) else { continue }
-            if let target = cell.hitTest(cellPoint, with: event) {
+            if let target = cell.hitTestChild(at: point, in: self, event: event, fallbackToSelf: false) {
                 return target
             }
         }
-
         let scrollPoint = scrollView.convert(point, from: self)
-        if scrollView.bounds.contains(scrollPoint),
-           scrollView.contentSize.width > scrollView.bounds.width + 1
-        {
-            return scrollView
-        }
-
-        return nil
+        return scrollView.bounds.contains(scrollPoint) && scrollView.canScrollHorizontally ? scrollView : nil
     }
 
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard isUserInteractionEnabled,
-              !isHidden,
-              alpha > 0.01,
-              bounds.contains(point)
-        else { return nil }
+    private func control(at point: CGPoint) -> TableTapControl? {
+        let candidates = (mode == .inline ? [copyControl, expandControl] : []) + sortControls
+        return candidates.first { !$0.isHidden && $0.superview != nil && $0.bounds.contains($0.convert(point, from: self)) }
+    }
 
-        return interactionTarget(at: point, event: event)
+    private func layoutContent() {
+        let inset = columnsInset
+        scrollView.frame = CGRect(x: inset, y: tableViewPadding + titleHeight, width: max(0, bounds.width - inset * 2), height: rowsHeight)
+        let layoutWidths = fittedTableColumnWidths(widths, to: scrollView.frame.width, outerPadding: 0)
+        scrollView.contentSize = CGSize(width: layoutWidths.reduce(0, +), height: rowsHeight)
+
+        gridView.frame = bounds
+        gridView.padding = tableViewPadding
+        gridView.titleHeight = titleHeight
+        gridView.columnsOrigin = inset
+        gridView.update(widths: layoutWidths, heights: heights)
+        gridView.setScrollOffset(scrollView.horizontalScrollOffset)
+
+        layoutCells(using: layoutWidths)
+        layoutControls(using: layoutWidths)
+        layoutTitleBar()
     }
 
     private func configureColumnViews(count: Int) {
         while columnViews.count < count {
             let view = UIView()
-            scrollView.addSubview(view)
+            if let control = sortControls.first {
+                scrollView.insertSubview(view, belowSubview: control)
+            } else {
+                scrollView.addSubview(view)
+            }
             columnViews.append(view)
         }
         while columnViews.count > count {
@@ -251,59 +220,32 @@ final class TableView: UIView {
     }
 
     private func layoutCells(using layoutWidths: [CGFloat]) {
-        guard !cellManager.cellSizes.isEmpty, !cellManager.cells.isEmpty else {
-            return
-        }
+        guard !cellManager.cellSizes.isEmpty, !cellManager.cells.isEmpty else { return }
         guard layoutWidths.count == numberOfColumns, columnViews.count == numberOfColumns else {
             assertionFailure("Table layout width count must match its column count.")
             return
         }
-
-        var rowOffsets: [CGFloat] = []
         var y: CGFloat = 0
-        for height in heights {
-            rowOffsets.append(y)
-            y += height
-        }
-
+        let rowOffsets = heights.map { h -> CGFloat in defer { y += h }; return y }
         var x: CGFloat = 0
-        for column in 0 ..< numberOfColumns {
-            let columnWidth = layoutWidths[column]
-            let alignment = columnAlignments[safe: column] ?? .none
-            let textWidth = max(0, columnWidth - layoutMetrics.horizontalCellPadding * 2)
-
-            // A cell keeps the width its text was measured at rather than
-            // the column's: a column stretched to fill the viewport then
-            // never re-wraps a cell away from its row's height.
-            let cells = (0 ..< numberOfRows).map { row in
-                let cell = cellManager.cells[row * numberOfColumns + column]
+        for col in 0 ..< numberOfColumns {
+            let colW = layoutWidths[col], align = columnAlignments[safe: col] ?? .none
+            let textW = max(0, colW - layoutMetrics.horizontalCellPadding * 2)
+            let placements = (0 ..< numberOfRows).map { row -> (cell: TextLabelView, size: CGSize, acc: CGFloat) in
+                let cell = cellManager.cells[row * numberOfColumns + col]
+                let acc = row == 0 ? (display.headerAccessoryWidths[safe: col] ?? 0) : 0
                 let size = cell.intrinsicContentSize
-                let width = min(ceil(size.width), textWidth)
-                return (cell: cell, size: CGSize(width: width, height: ceil(size.height)))
+                return (cell, CGSize(width: min(ceil(size.width), max(0, textW - acc)), height: ceil(size.height)), acc)
             }
-
-            let contentWidth = cells.map(\.size.width).max() ?? 0
-            columnViews[column].applyFrame(CGRect(
-                x: x + layoutMetrics.horizontalCellPadding + Self.offset(of: alignment, in: textWidth - contentWidth),
-                y: 0,
-                width: contentWidth,
-                height: y
-            ))
-            for (row, placement) in cells.enumerated() {
-                let space = contentWidth - placement.size.width
-                placement.cell.applyFrame(CGRect(
-                    origin: CGPoint(
-                        x: Self.offset(of: alignment, in: space),
-                        y: rowOffsets[row] + max(0, (heights[row] - placement.size.height) / 2)
-                    ),
-                    size: placement.size
-                ))
+            let contentW = placements.map { $0.size.width + $0.acc }.max() ?? 0
+            columnViews[col].applyFrame(CGRect(x: x + layoutMetrics.horizontalCellPadding + Self.offset(of: align, in: textW - contentW), y: 0, width: contentW, height: y))
+            for (row, p) in placements.enumerated() {
+                p.cell.applyFrame(CGRect(x: Self.offset(of: align, in: contentW - p.acc - p.size.width), y: rowOffsets[row] + max(0, (heights[row] - p.size.height) / 2), width: p.size.width, height: p.size.height))
             }
-            x += columnWidth
+            x += colW
         }
     }
 
-    /// Where content aligned to `alignment` starts in `space` left over.
     private static func offset(of alignment: RawTableColumnAlignment, in space: CGFloat) -> CGFloat {
         switch alignment {
         case .center: space / 2
@@ -312,47 +254,81 @@ final class TableView: UIView {
         }
     }
 
-    // MARK: - Content Size
-
-    var intrinsicContentHeight: CGFloat {
-        ceil(titleHeight + rowsHeight) + tableViewPadding * 2
-    }
-
-    override var intrinsicContentSize: CGSize {
-        .init(
-            width: Self.noIntrinsicMetric,
-            height: intrinsicContentHeight
-        )
-    }
-
-    // MARK: - Cell Configuration
-
     private func configureCells() {
-        let rowLimit = TableRowLimit(rowCount: contents.count)
-        visibleRows = rowLimit.visibleRows(of: contents)
+        display = TableDisplay(contents: contents, mode: mode, sort: sort)
         cellManager.setTheme(theme)
         cellManager.setDelegate(self)
-        configureColumnViews(count: visibleRows.first?.count ?? 0)
-        cellManager.configureCells(
-            for: visibleRows,
-            columnAlignments: columnAlignments,
-            in: columnViews,
-            metrics: layoutMetrics
-        )
+        configureColumnViews(count: display.rows.first?.count ?? 0)
+        cellManager.configureCells(for: display.rows, columnAlignments: columnAlignments, headerAccessoryWidths: display.headerAccessoryWidths, in: columnViews, metrics: layoutMetrics)
         updateSelectionGroup()
-
         widths = cellManager.widths
         heights = cellManager.heights
-
         gridView.padding = tableViewPadding
         gridView.update(widths: widths, heights: heights)
-
         gridView.setHeaderRow(numberOfRows > 0)
-        titleLabel.setHiddenRowCount(rowLimit.hiddenRowCount)
+        titleLabel.setHiddenRowCount(display.rowLimit.hiddenRowCount)
+        configureControls(in: scrollView)
+    }
+
+    private func configureControls(in container: UIView) {
+        guard mode == .sheet else { return }
+        while sortControls.count < numberOfColumns {
+            let col = sortControls.count, control = TableTapControl()
+            control.handler = { [weak self] in guard let self else { return }; applySort(TableSort.next(afterTapping: col, current: sort)) }
+            container.addSubview(control)
+            sortControls.append(control)
+        }
+        while sortControls.count > numberOfColumns {
+            sortControls.removeLast().removeFromSuperview()
+        }
+        for (col, control) in sortControls.enumerated() {
+            let dir = sort?.column == col ? sort?.direction : nil
+            control.setSymbol(dir.map { $0 == .ascending ? TableSymbol.sortAscending : TableSymbol.sortDescending })
+            control.setAccessibleTitle(display.rows.first?[safe: col]?.string)
+        }
+    }
+
+    private func layoutControls(using layoutWidths: [CGFloat]) {
+        guard mode == .sheet, let headerHeight = heights.first, layoutWidths.count == numberOfColumns else { return }
+        var x: CGFloat = 0
+        for (col, control) in sortControls.enumerated() {
+            guard let width = layoutWidths[safe: col] else { continue }
+            let frame = CGRect(x: x, y: 0, width: width, height: headerHeight)
+            let slot = TableHeaderSlot(columnFrame: frame, horizontalPadding: layoutMetrics.horizontalCellPadding, accessoryWidth: TableHeaderAccessory.width)
+            control.applyFrame(frame)
+            control.glyphFrame = slot.glyphFrame.offsetBy(dx: -frame.minX, dy: -frame.minY)
+            x += width
+        }
+    }
+
+    private struct RenderedSource {
+        let rows: [RawTableRow], columnAlignments: [RawTableColumnAlignment], theme: MarkdownTheme
+        let localeIdentifier: String, representedText: NSAttributedString
+    }
+
+    func representedText(reusingRows rows: [RawTableRow], columnAlignments: [RawTableColumnAlignment], theme: MarkdownTheme, content: MarkdownContent) -> NSAttributedString? {
+        guard let src = renderedSource, src.theme == theme,
+              src.localeIdentifier == content.locale.identifier, src.columnAlignments == columnAlignments, src.rows == rows
+        else { return nil }
+        return src.representedText
+    }
+
+    func rememberRenderedSource(rows: [RawTableRow], columnAlignments: [RawTableColumnAlignment], theme: MarkdownTheme, content: MarkdownContent, representedText: NSAttributedString) {
+        sourceRows = rows
+        renderedSource = RenderedSource(
+            rows: rows, columnAlignments: columnAlignments, theme: theme,
+            localeIdentifier: content.locale.identifier, representedText: representedText
+        )
+    }
+
+    func forgetRenderedSource() {
+        renderedSource = nil
+    }
+
+    private func contentsEqual(_ lhs: [Rows], _ rhs: [Rows]) -> Bool {
+        lhs.elementsEqual(rhs) { $0.elementsEqual($1) { $0 === $1 || $0.isEqual(to: $1) } }
     }
 }
-
-// MARK: - TextLabelViewDelegate
 
 extension TableView: TextLabelViewDelegate {
     func textLabelView(_ label: TextLabelView, didChangeSelection selection: NSRange?) {
@@ -364,46 +340,28 @@ extension TableView: TextLabelViewDelegate {
     }
 
     func textLabelView(_ label: TextLabelView, didTapHighlightRegion highlightRegion: TextLabel.HighlightRegion, at location: CGPoint) {
-        let link = highlightRegion.attributes[NSAttributedString.Key.link]
-        let range = highlightRegion.stringRange
-
-        // Convert location from cell to MarkdownTextView coordinate system
-        let locationInMarkdownView = superview.flatMap { label.convert(location, to: $0) } ?? location
-
-        if let url = link as? URL {
-            linkHandler?(.url(url), range, locationInMarkdownView)
-        } else if let string = link as? String {
-            linkHandler?(.string(string), range, locationInMarkdownView)
-        }
+        highlightRegion.dispatchLink(to: linkHandler, from: label, in: superview, at: location)
     }
 }
 
-// MARK: - Scrolling
+extension TableView: TextLabel.AttachmentRepresentable {
+    func attributedStringRepresentation() -> NSAttributedString {
+        let result = NSMutableAttributedString(), tab = NSAttributedString(string: "\t"), nl = NSAttributedString(string: "\n")
+        for (i, row) in contents.enumerated() {
+            for cell in row {
+                result.append(cell)
+                result.append(tab)
+            }
+            if i < contents.count - 1 {
+                result.append(nl)
+            }
+        }
+        return result
+    }
+}
 
 extension TableView: UIScrollViewDelegate {
     func scrollViewDidScroll(_: UIScrollView) {
-        gridView.setScrollOffset(scrollOffset)
-    }
-}
-
-// MARK: - Controls
-
-extension TableView {
-    /// The control under `point`, in the table's coordinates.
-    private func control(at point: CGPoint) -> TableTapControl? {
-        [copyControl, expandControl].first { control in
-            guard !control.isHidden, control.superview != nil else { return false }
-            return control.bounds.contains(control.convert(point, from: self))
-        }
-    }
-
-    /// The theme the cells were last styled with.
-    var currentTheme: MarkdownTheme {
-        theme
-    }
-
-    /// Opens every row in a full-table sheet.
-    func openFullTable() {
-        TableSheetPresenter.present(self)
+        gridView.setScrollOffset(scrollView.horizontalScrollOffset)
     }
 }

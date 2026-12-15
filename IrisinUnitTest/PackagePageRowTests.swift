@@ -22,7 +22,10 @@ struct PackagePageRowTests {
             let height = controller.tableView.rectForRow(at: artwork).height
             return abs(height - (controller.preferredBannerHeight + controller.inset)) < 1
         }
-        try await waitUntil { rowFitsBanner() }
+        // Wait for viewDidLoad's initial local-depiction Task to settle (which calls
+        // bannerArtwork.load(nil) before setting depictionOnShow) so it cannot clear
+        // the photo injected below.
+        try await waitUntil { controller.depictionOnShow != nil && rowFitsBanner() }
 
         let handwriting = controller.preferredBannerHeight
         let size = CGSize(width: 400, height: 50)

@@ -1,208 +1,55 @@
-import Foundation
+import LRUCache
 
 @MainActor
 enum MarkdownContentLocale {
-    private final class CachedLanguageRuns: NSObject {
-        let runs: [(NSRange, String)]
+    private struct LanguageRunsKey: Hashable, Sendable { let localeIdentifier: String; let text: String }
+    private enum Script: String { case kana = "ja", hangul = "ko", han = "", arabic = "ar", hebrew = "he" }
 
-        init(runs: [(NSRange, String)]) {
-            self.runs = runs
-        }
-    }
+    private static let cache = LRUCache<LanguageRunsKey, [(NSRange, String)]>(countLimit: 2048)
+    private static var cjkLanguageByLocale: [String: String] = [:]
+    private static let tokenBoundaryCharacters = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols)
 
-    private struct LanguageToken {
-        var range: NSRange
-        var containsKana: Bool
-        var containsHangul: Bool
-    }
-
-    private static let cache = NSCache<NSString, CachedLanguageRuns>()
-
-    private static let tokenBoundaryCharacters = CharacterSet.whitespacesAndNewlines
-        .union(.punctuationCharacters)
-        .union(.symbols)
-
-    static func applyLanguageAttributes(
-        to attributedString: NSMutableAttributedString,
-        fallbackLocale: Locale
-    ) {
+    /// Resolves fallback fonts per script, then drops `.coreTextLanguage` where shaping no longer needs it.
+    static func resolveFonts(in attributedString: NSMutableAttributedString, fallbackLocale: Locale) {
         guard attributedString.length > 0 else { return }
-
-        let runs = cachedLanguageRuns(for: attributedString.string, fallbackLocale: fallbackLocale)
-        for (range, language) in runs {
-            attributedString.addAttribute(
-                .coreTextLanguage,
-                value: language,
-                range: range
-            )
+        let raw = attributedString.string, fullRange = NSRange(location: 0, length: attributedString.length)
+        guard !raw.utf8.allSatisfy({ $0 < 0x80 }) else {
+            attributedString.fixAttributes(in: fullRange)
+            return
         }
-    }
-
-    /// Picks each run's fallback font for the language it is written in.
-    ///
-    /// The language attribute is applied, the fonts are resolved against it,
-    /// and then it is dropped wherever it no longer changes what the reader
-    /// sees — see ``affectsShaping(_:)``. A run whose font is replaced after
-    /// this has lost the language it was resolved for, so it must come back
-    /// through here rather than being left to the pass over the document.
-    static func resolveFonts(
-        in attributedString: NSMutableAttributedString,
-        fallbackLocale: Locale
-    ) {
-        applyLanguageAttributes(to: attributedString, fallbackLocale: fallbackLocale)
-        let fullRange = NSRange(location: 0, length: attributedString.length)
+        let runs = cachedLanguageRuns(for: raw, fallbackLocale: fallbackLocale)
+        for (range, language) in runs {
+            attributedString.addAttribute(.coreTextLanguage, value: language, range: range)
+        }
         attributedString.fixAttributes(in: fullRange)
-        attributedString.enumerateAttribute(.coreTextLanguage, in: fullRange, options: []) { value, range, _ in
-            guard let language = value as? String,
-                  !affectsShaping(language)
-            else { return }
+        for (range, language) in runs where !affectsShaping(language) {
             attributedString.removeAttribute(.coreTextLanguage, range: range)
         }
     }
 
-    /// Whether a language still has work to do once the font is resolved.
-    ///
-    /// The attribute exists so CoreText picks the right font and the right
-    /// glyphs for a run. Resolving the font is done once, where the text is
-    /// cached; leaving the attribute in place makes building a framesetter
-    /// three times more expensive, on every rebuild.
-    ///
-    /// Two languages genuinely need it at shaping time, measured over 3166
-    /// ideographs and four widths:
-    ///
-    /// - Traditional Chinese picks a different glyph for 41% of them.
-    /// - Korean breaks lines differently.
-    ///
-    /// Simplified Chinese and Japanese change neither. The reader's locale is
-    /// spelled through ``normalizedLanguage(_:)`` first, so `zh_CN` arrives
-    /// here as `zh-Hans`. Anything else — Arabic,
-    /// Hebrew, a language added later — keeps the attribute, because the cost
-    /// of being wrong is a reader seeing the wrong shapes.
+    /// Simplified Chinese and Japanese carry locale in the resolved font; Traditional Chinese, Korean, Arabic, and Hebrew keep it for shaping.
     static func affectsShaping(_ language: String) -> Bool {
         language != "zh-Hans" && language != "ja"
     }
 
-    private static func languageIdentifier(
-        for character: Character,
-        token: LanguageToken?,
-        fallbackLocale: Locale
-    ) -> String? {
-        if let token, character.unicodeScalars.contains(where: { isHan($0.value) }) {
-            if token.containsKana {
-                return "ja"
-            }
-            if token.containsHangul {
-                return "ko"
-            }
-        }
-        return scriptLanguageIdentifier(scalars: character.unicodeScalars, fallbackLocale: fallbackLocale)
-    }
-
-    private static func scriptLanguageIdentifier(
-        scalars: some Sequence<Unicode.Scalar>,
-        fallbackLocale: Locale
-    ) -> String? {
-        var containsHan = false
-        var containsArabic = false
-        var containsHebrew = false
-
-        for scalar in scalars {
-            let value = scalar.value
-            if isHiragana(value) || isKatakana(value) {
-                return "ja"
-            }
-            if isHangul(value) {
-                return "ko"
-            }
-            if isHan(value) {
-                containsHan = true
-            }
-            if isArabic(value) {
-                containsArabic = true
-            }
-            if isHebrew(value) {
-                containsHebrew = true
-            }
-        }
-
-        if containsHan {
-            return preferredCJKLanguageIdentifier(fallbackLocale)
-        }
-        if containsArabic {
-            return "ar"
-        }
-        if containsHebrew {
-            return "he"
-        }
-        return nil
-    }
-
-    /// The language Han text is written in for a reader in `locale`.
-    ///
-    /// Memoized per locale identifier: it is asked for on every text that
-    /// misses the run cache, and the answer only depends on the locale.
-    private static func preferredCJKLanguageIdentifier(_ locale: Locale) -> String {
-        let key = locale.identifier
-        if let cached = cjkLanguageByLocale[key] {
-            return cached
-        }
-        let language: String
-        if #available(iOS 16, *) {
-            language = normalizedLanguage(locale.language)
-        } else {
-            language = normalizedLanguage(identifier: locale.identifier)
-        }
-        cjkLanguageByLocale[key] = language
-        return language
-    }
-
-    private static var cjkLanguageByLocale: [String: String] = [:]
-
-    /// One spelling per way of drawing Han text, read from the locale's
-    /// language, script and region rather than from its identifier string.
-    ///
-    /// The locale arrives as `zh_CN`, `zh-Hans-CN`, `zh_SG` or plain `zh`, and
-    /// every one of those draws Simplified Chinese exactly as `zh-Hans` does —
-    /// same font, same glyphs, same advances. Spelled `zh-Hans` the attribute
-    /// can be dropped once the font is resolved (see ``affectsShaping(_:)``);
-    /// spelled any other way it stayed on every run and made each rebuild
-    /// pay for it.
-    ///
-    /// Traditional Chinese keeps its region: Hong Kong and Macau are drawn
-    /// with their own fonts and differ from `zh-Hant` in hundreds of glyphs,
-    /// so collapsing them would change what those readers see. Taiwan draws
-    /// exactly as `zh-Hant` does and is spelled that way, which CoreText
-    /// shapes measurably faster than `zh-Hant-TW`.
-    ///
-    /// Any language that is not Chinese, Japanese or Korean falls back to
-    /// Simplified Chinese, as it always has.
+    /// Folds `zh`/`zh_CN`/`zh_SG` -> `"zh-Hans"` and `zh_TW`/`zh-Hant` -> `"zh-Hant"` while keeping HK/MO/etc. Traditional regions.
     @available(iOS 16, *)
     static func normalizedLanguage(_ language: Locale.Language) -> String {
-        switch language.languageCode {
-        case .japanese?:
+        if language.languageCode == .japanese {
             return "ja"
-        case .korean?:
+        }
+        if language.languageCode == .korean {
             return "ko"
-        case .chinese?:
-            break
-        default:
-            return "zh-Hans"
         }
-
-        let script = language.script
-            ?? Locale.Language(identifier: language.maximalIdentifier).script
-        guard script == .hanTraditional else {
-            return "zh-Hans"
-        }
-        guard let region = language.region, region != .taiwan else {
-            return "zh-Hant"
-        }
+        guard language.languageCode == .chinese else { return "zh-Hans" }
+        let script = language.script ?? Locale.Language(identifier: language.maximalIdentifier).script
+        guard script == .hanTraditional else { return "zh-Hans" }
+        guard let region = language.region, region != .taiwan else { return "zh-Hant" }
         return "zh-Hant-\(region.identifier)"
     }
 
-    /// ``normalizedLanguage(_:)`` for iOS 15, which has no
-    /// `Locale.Language`: the identifier's own components, and Chinese
-    /// without a script is Traditional only where its likely subtags say so
+    /// ``normalizedLanguage(_:)`` for iOS 15, which has no `Locale.Language`: the identifier's own
+    /// components, and Chinese without a script is Traditional only where its likely subtags say so
     /// (Taiwan, Hong Kong, Macau).
     static func normalizedLanguage(identifier: String) -> String {
         let parts = Locale.components(fromIdentifier: identifier)
@@ -228,149 +75,121 @@ enum MarkdownContentLocale {
         return "zh-Hant-\(region)"
     }
 
-    private static func characterRanges(in string: String) -> [NSRange] {
-        var ranges = [NSRange]()
-        var cursor = string.startIndex
-        while cursor < string.endIndex {
-            let next = string.index(after: cursor)
-            ranges.append(NSRange(cursor ..< next, in: string))
-            cursor = next
+    private static func preferredCJKLanguageIdentifier(_ locale: Locale) -> String {
+        if let cached = cjkLanguageByLocale[locale.identifier] {
+            return cached
         }
-        return ranges
+        let language: String = if #available(iOS 16, *) {
+            normalizedLanguage(locale.language)
+        } else {
+            normalizedLanguage(identifier: locale.identifier)
+        }
+        cjkLanguageByLocale[locale.identifier] = language
+        return language
     }
 
-    private static func cachedLanguageRuns(
-        for string: String,
-        fallbackLocale: Locale
-    ) -> [(NSRange, String)] {
-        let key = "\(fallbackLocale.identifier)|\(string)" as NSString
-        if let cached = cache.object(forKey: key) {
-            return cached.runs
-        }
+    private static func cachedLanguageRuns(for string: String, fallbackLocale: Locale) -> [(NSRange, String)] {
+        let fallbackCJK = preferredCJKLanguageIdentifier(fallbackLocale)
+        return cache.getOrSet(LanguageRunsKey(localeIdentifier: fallbackLocale.identifier, text: string)) {
+            var runs: [(NSRange, String)] = []
+            var tokenStartRun = 0, offset = 0
+            var inToken = false, tokenHasHan = false, tokenHasKana = false, tokenHasHangul = false
 
-        let ranges = characterRanges(in: string)
-        let tokens = languageTokens(in: string, ranges: ranges)
-        var runs = [(NSRange, String)]()
-        var currentLanguage: String?
-        var runStart = 0
-        var tokenIndex = 0
-
-        func flush(until location: Int) {
-            guard let currentLanguage, location > runStart else { return }
-            runs.append((NSRange(location: runStart, length: location - runStart), currentLanguage))
-        }
-
-        for (character, range) in zip(string, ranges) {
-            while tokenIndex < tokens.count, tokens[tokenIndex].range.upperBound <= range.location {
-                tokenIndex += 1
-            }
-            var token: LanguageToken?
-            if tokenIndex < tokens.count, NSLocationInRange(range.location, tokens[tokenIndex].range) {
-                token = tokens[tokenIndex]
-            }
-            let language = languageIdentifier(
-                for: character,
-                token: token,
-                fallbackLocale: fallbackLocale
-            )
-            if language != currentLanguage {
-                flush(until: range.location)
-                currentLanguage = language
-                runStart = range.location
-            }
-        }
-
-        flush(until: string.utf16.count)
-        cache.setObject(CachedLanguageRuns(runs: runs), forKey: key)
-        return runs
-    }
-
-    private static func languageTokens(in string: String, ranges: [NSRange]) -> [LanguageToken] {
-        var tokens = [LanguageToken]()
-        var currentToken: LanguageToken?
-
-        for (character, range) in zip(string, ranges) {
-            var isBoundary = true
-            var containsKana = false
-            var containsHangul = false
-            for scalar in character.unicodeScalars {
-                let value = scalar.value
-                if isHiragana(value) || isKatakana(value) {
-                    containsKana = true
-                }
-                if isHangul(value) {
-                    containsHangul = true
-                }
-                if isBoundary, !tokenBoundaryCharacters.contains(scalar) {
-                    isBoundary = false
+            func append(_ range: NSRange, _ language: String) {
+                if let last = runs.last, last.1 == language, last.0.upperBound == range.location {
+                    runs[runs.count - 1].0.length += range.length
+                } else {
+                    runs.append((range, language))
                 }
             }
 
-            if isBoundary {
-                if let token = currentToken {
-                    tokens.append(token)
-                    currentToken = nil
+            func flushToken() {
+                guard inToken else { return }
+                defer { inToken = false; tokenHasHan = false; tokenHasKana = false; tokenHasHangul = false }
+                guard tokenHasHan else { return }
+                let hanLanguage = tokenHasKana ? "ja" : tokenHasHangul ? "ko" : fallbackCJK
+                let mergeStart = max(0, tokenStartRun - 1)
+                var write = mergeStart
+                for read in mergeStart ..< runs.count {
+                    var entry = runs[read]
+                    if read >= tokenStartRun, entry.1.isEmpty {
+                        entry.1 = hanLanguage
+                    }
+                    if write > mergeStart, runs[write - 1].1 == entry.1, runs[write - 1].0.upperBound == entry.0.location {
+                        runs[write - 1].0.length += entry.0.length
+                    } else {
+                        runs[write] = entry
+                        write += 1
+                    }
                 }
-                continue
+                runs.removeSubrange(write ..< runs.count)
             }
 
-            if var token = currentToken {
-                token.range.length = range.upperBound - token.range.location
-                token.containsKana = token.containsKana || containsKana
-                token.containsHangul = token.containsHangul || containsHangul
-                currentToken = token
-            } else {
-                currentToken = LanguageToken(
-                    range: range,
-                    containsKana: containsKana,
-                    containsHangul: containsHangul
-                )
+            for character in string {
+                let length = character.utf16.count
+                var isBoundary = true, hasHan = false
+                var script: Script?
+                for scalar in character.unicodeScalars {
+                    if isBoundary, !tokenBoundaryCharacters.contains(scalar) {
+                        isBoundary = false
+                    }
+                    switch Self.script(of: scalar.value) {
+                    case .kana: script = .kana
+                    case .hangul: if script != .kana {
+                            script = .hangul
+                        }
+                    case .han: hasHan = true
+                    case .arabic: if script != .kana, script != .hangul {
+                            script = .arabic
+                        }
+                    case .hebrew: if script == nil {
+                            script = .hebrew
+                        }
+                    case nil: break
+                    }
+                }
+                let range = NSRange(location: offset, length: length)
+                offset += length
+                if isBoundary {
+                    flushToken()
+                    let lang = (script == .kana || script == .hangul) ? script?.rawValue
+                        : (hasHan ? fallbackCJK : script?.rawValue)
+                    if let lang {
+                        append(range, lang)
+                    }
+                    continue
+                }
+                if !inToken {
+                    inToken = true; tokenStartRun = runs.count
+                }
+                if script == .kana {
+                    tokenHasKana = true
+                }
+                if script == .hangul {
+                    tokenHasHangul = true
+                }
+                if hasHan {
+                    tokenHasHan = true
+                    append(range, "")
+                } else if let lang = script?.rawValue {
+                    append(range, lang)
+                }
             }
+            flushToken()
+            return runs
         }
+    }
 
-        if let token = currentToken {
-            tokens.append(token)
+    private static func script(of value: UInt32) -> Script? {
+        switch value {
+        case 0x3040 ... 0x30FF, 0x31F0 ... 0x31FF, 0xFF66 ... 0xFF9D: .kana
+        case 0x1100 ... 0x11FF, 0x3130 ... 0x318F, 0xAC00 ... 0xD7AF: .hangul
+        case 0x3400 ... 0x4DBF, 0x4E00 ... 0x9FFF, 0xF900 ... 0xFAFF,
+             0x20000 ... 0x2A6DF, 0x2A700 ... 0x2EBEF, 0x30000 ... 0x3134F: .han
+        case 0x0600 ... 0x06FF, 0x0750 ... 0x077F, 0x08A0 ... 0x08FF,
+             0xFB50 ... 0xFDFF, 0xFE70 ... 0xFEFF: .arabic
+        case 0x0590 ... 0x05FF: .hebrew
+        default: nil
         }
-        return tokens
-    }
-
-    private static func isHan(_ value: UInt32) -> Bool {
-        (0x3400 ... 0x4DBF).contains(value)
-            || (0x4E00 ... 0x9FFF).contains(value)
-            || (0xF900 ... 0xFAFF).contains(value)
-            || (0x20000 ... 0x2A6DF).contains(value)
-            || (0x2A700 ... 0x2B73F).contains(value)
-            || (0x2B740 ... 0x2B81F).contains(value)
-            || (0x2B820 ... 0x2CEAF).contains(value)
-            || (0x2CEB0 ... 0x2EBEF).contains(value)
-            || (0x30000 ... 0x3134F).contains(value)
-    }
-
-    private static func isHiragana(_ value: UInt32) -> Bool {
-        (0x3040 ... 0x309F).contains(value)
-    }
-
-    private static func isKatakana(_ value: UInt32) -> Bool {
-        (0x30A0 ... 0x30FF).contains(value)
-            || (0x31F0 ... 0x31FF).contains(value)
-            || (0xFF66 ... 0xFF9D).contains(value)
-    }
-
-    private static func isHangul(_ value: UInt32) -> Bool {
-        (0x1100 ... 0x11FF).contains(value)
-            || (0x3130 ... 0x318F).contains(value)
-            || (0xAC00 ... 0xD7AF).contains(value)
-    }
-
-    private static func isArabic(_ value: UInt32) -> Bool {
-        (0x0600 ... 0x06FF).contains(value)
-            || (0x0750 ... 0x077F).contains(value)
-            || (0x08A0 ... 0x08FF).contains(value)
-            || (0xFB50 ... 0xFDFF).contains(value)
-            || (0xFE70 ... 0xFEFF).contains(value)
-    }
-
-    private static func isHebrew(_ value: UInt32) -> Bool {
-        (0x0590 ... 0x05FF).contains(value)
     }
 }

@@ -5,163 +5,96 @@ import Foundation
 typealias UnsafeNode = UnsafeMutablePointer<cmark_node>
 
 extension MarkdownBlockNode {
-    /// Converts one cmark node into block nodes, splitting lists that mix
-    /// task items with plain items into consecutive homogeneous segments so
-    /// plain items never render with a phantom checkbox.
+    /// Converts one cmark node into block nodes, splitting lists that mix task
+    /// and plain items into consecutive homogeneous segments.
     static func makeBlocks(unsafeNode: UnsafeNode) -> [MarkdownBlockNode] {
-        guard unsafeNode.nodeType == .list else {
-            return MarkdownBlockNode(unsafeNode: unsafeNode).map { [$0] } ?? []
-        }
-        let children = Array(unsafeNode.children)
-        let taskFlags = children.map(\.isTaskListItem)
-        guard taskFlags.contains(true), taskFlags.contains(false) else {
-            return MarkdownBlockNode(unsafeNode: unsafeNode).map { [$0] } ?? []
-        }
-
-        let isTight = unsafeNode.isTightList
-        var blocks: [MarkdownBlockNode] = []
-        var ordinal = unsafeNode.listStart
-        var runStart = 0
-        while runStart < children.count {
-            let isTask = taskFlags[runStart]
-            var runEnd = runStart + 1
-            while runEnd < children.count, taskFlags[runEnd] == isTask {
-                runEnd += 1
-            }
-            let run = children[runStart ..< runEnd]
-            if isTask {
-                blocks.append(.taskList(isTight: isTight, items: run.map(RawTaskListItem.init(unsafeNode:))))
-            } else if unsafeNode.listType == CMARK_ORDERED_LIST {
-                blocks.append(.numberedList(isTight: isTight, start: ordinal, items: run.map(RawListItem.init(unsafeNode:))))
-            } else {
-                blocks.append(.bulletedList(isTight: isTight, items: run.map(RawListItem.init(unsafeNode:))))
-            }
-            ordinal += run.count
-            runStart = runEnd
-        }
-        return blocks
-    }
-
-    init?(unsafeNode: UnsafeNode) {
         switch unsafeNode.nodeType {
         case .blockquote:
-            self = .blockquote(children: unsafeNode.children.flatMap(MarkdownBlockNode.makeBlocks(unsafeNode:)))
+            return [.blockquote(children: unsafeNode.blockChildren)]
         case .list:
-            if unsafeNode.children.contains(where: \.isTaskListItem) {
-                self = .taskList(
-                    isTight: unsafeNode.isTightList,
-                    items: unsafeNode.children.map(RawTaskListItem.init(unsafeNode:))
-                )
-            } else {
-                switch unsafeNode.listType {
-                case CMARK_BULLET_LIST:
-                    self = .bulletedList(
-                        isTight: unsafeNode.isTightList,
-                        items: unsafeNode.children.map(RawListItem.init(unsafeNode:))
-                    )
-                case CMARK_ORDERED_LIST:
-                    self = .numberedList(
-                        isTight: unsafeNode.isTightList,
-                        start: unsafeNode.listStart,
-                        items: unsafeNode.children.map(RawListItem.init(unsafeNode:))
-                    )
-                default:
-                    fatalError("cmark reported a list node without a list type.")
+            let isTight = cmark_node_get_list_tight(unsafeNode) != 0
+            let listType = cmark_node_get_list_type(unsafeNode)
+            var blocks: [MarkdownBlockNode] = [], taskItems: [RawTaskListItem] = [], plainItems: [RawListItem] = []
+            var ordinal = Int(cmark_node_get_list_start(unsafeNode))
+
+            func flush() {
+                if !plainItems.isEmpty {
+                    blocks.append(listType == CMARK_ORDERED_LIST
+                        ? .numberedList(isTight: isTight, start: ordinal, items: plainItems)
+                        : .bulletedList(isTight: isTight, items: plainItems))
+                    ordinal += plainItems.count
+                    plainItems.removeAll(keepingCapacity: true)
+                } else if !taskItems.isEmpty {
+                    blocks.append(.taskList(isTight: isTight, items: taskItems))
+                    ordinal += taskItems.count
+                    taskItems.removeAll(keepingCapacity: true)
                 }
             }
+
+            for child in unsafeNode.children {
+                if child.isTaskListItem {
+                    if !plainItems.isEmpty {
+                        flush()
+                    }
+                    precondition(child.nodeType == .taskListItem || child.nodeType == .item, "Expected list item.")
+                    taskItems.append(RawTaskListItem(isCompleted: cmark_gfm_extensions_get_tasklist_item_checked(child), children: child.blockChildren))
+                } else {
+                    if !taskItems.isEmpty {
+                        flush()
+                    }
+                    precondition(child.nodeType == .item, "Expected list item.")
+                    plainItems.append(RawListItem(children: child.blockChildren))
+                }
+            }
+            flush()
+            if !blocks.isEmpty {
+                return blocks
+            }
+            switch listType {
+            case CMARK_BULLET_LIST: return [.bulletedList(isTight: isTight, items: [])]
+            case CMARK_ORDERED_LIST: return [.numberedList(isTight: isTight, start: ordinal, items: [])]
+            default: fatalError("cmark reported a list node without a list type.")
+            }
         case .codeBlock:
-            self = .codeBlock(fenceInfo: unsafeNode.fenceInfo, content: unsafeNode.literal ?? "")
+            let fenceInfo = cmark_node_get_fence_info(unsafeNode).map(String.init(cString:))
+            return [.codeBlock(fenceInfo: fenceInfo, content: unsafeNode.literal ?? "")]
         case .htmlBlock:
-            self = .codeBlock(fenceInfo: "html", content: unsafeNode.literal ?? "")
+            return [.codeBlock(fenceInfo: "html", content: unsafeNode.literal ?? "")]
         case .paragraph:
-            self = .paragraph(content: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:)))
+            return [.paragraph(content: unsafeNode.inlineChildren)]
         case .heading:
-            self = .heading(
-                level: unsafeNode.headingLevel,
-                content: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:))
-            )
+            return [.heading(level: Int(cmark_node_get_heading_level(unsafeNode)), content: unsafeNode.inlineChildren)]
         case .table:
-            self = .table(
-                columnAlignments: unsafeNode.tableAlignments,
-                rows: unsafeNode.children.map(RawTableRow.init(unsafeNode:))
-            )
+            let rows = unsafeNode.children.map { row -> RawTableRow in
+                precondition(row.nodeType == .tableRow || row.nodeType == .tableHead, "Expected table row.")
+                return RawTableRow(cells: row.children.map { cell in
+                    precondition(cell.nodeType == .tableCell, "Expected table cell.")
+                    return RawTableCell(content: cell.inlineChildren)
+                })
+            }
+            return [.table(columnAlignments: unsafeNode.tableAlignments, rows: rows)]
         case .thematicBreak:
-            self = .thematicBreak
+            return [.thematicBreak]
         default:
             assertionFailure("Unhandled node type '\(unsafeNode.nodeType)' in BlockNode.")
-            return nil
+            return []
         }
-    }
-}
-
-extension RawListItem {
-    init(unsafeNode: UnsafeNode) {
-        guard unsafeNode.nodeType == .item else {
-            fatalError("Expected a list item but got a '\(unsafeNode.nodeType)' instead.")
-        }
-        self.init(children: unsafeNode.children.flatMap(MarkdownBlockNode.makeBlocks(unsafeNode:)))
-    }
-}
-
-extension RawTaskListItem {
-    init(unsafeNode: UnsafeNode) {
-        guard unsafeNode.nodeType == .taskListItem || unsafeNode.nodeType == .item else {
-            fatalError("Expected a list item but got a '\(unsafeNode.nodeType)' instead.")
-        }
-        self.init(
-            isCompleted: unsafeNode.isTaskListItemChecked,
-            children: unsafeNode.children.flatMap(MarkdownBlockNode.makeBlocks(unsafeNode:))
-        )
-    }
-}
-
-extension RawTableRow {
-    init(unsafeNode: UnsafeNode) {
-        guard unsafeNode.nodeType == .tableRow || unsafeNode.nodeType == .tableHead else {
-            fatalError("Expected a table row but got a '\(unsafeNode.nodeType)' instead.")
-        }
-        self.init(cells: unsafeNode.children.map(RawTableCell.init(unsafeNode:)))
-    }
-}
-
-extension RawTableCell {
-    init(unsafeNode: UnsafeNode) {
-        guard unsafeNode.nodeType == .tableCell else {
-            fatalError("Expected a table cell but got a '\(unsafeNode.nodeType)' instead.")
-        }
-        self.init(content: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:)))
     }
 }
 
 extension MarkdownInlineNode {
     init?(unsafeNode: UnsafeNode) {
         switch unsafeNode.nodeType {
-        case .text:
-            self = .text(unsafeNode.literal ?? "")
-        case .softBreak:
-            self = .softBreak
-        case .lineBreak:
-            self = .lineBreak
-        case .code:
-            self = .code(unsafeNode.literal ?? "")
-        case .html:
-            self = .html(unsafeNode.literal ?? "")
-        case .emphasis:
-            self = .emphasis(children: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:)))
-        case .strong:
-            self = .strong(children: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:)))
-        case .strikethrough:
-            self = .strikethrough(children: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:)))
-        case .link:
-            self = .link(
-                destination: unsafeNode.url ?? "",
-                children: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:))
-            )
-        case .image:
-            self = .image(
-                source: unsafeNode.url ?? "",
-                children: unsafeNode.children.compactMap(MarkdownInlineNode.init(unsafeNode:))
-            )
+        case .text: self = .text(unsafeNode.literal ?? "")
+        case .softBreak: self = .softBreak
+        case .lineBreak: self = .lineBreak
+        case .code: self = .code(unsafeNode.literal ?? "")
+        case .html: self = .html(unsafeNode.literal ?? "")
+        case .emphasis: self = .emphasis(children: unsafeNode.inlineChildren)
+        case .strong: self = .strong(children: unsafeNode.inlineChildren)
+        case .strikethrough: self = .strikethrough(children: unsafeNode.inlineChildren)
+        case .link: self = .link(destination: unsafeNode.url ?? "", children: unsafeNode.inlineChildren)
+        case .image: self = .image(source: unsafeNode.url ?? "", children: unsafeNode.inlineChildren)
         default:
             assertionFailure("Unhandled node type '\(unsafeNode.nodeType)' in InlineNode.")
             return nil
@@ -171,6 +104,9 @@ extension MarkdownInlineNode {
 
 extension UnsafeNode {
     var nodeType: MarkdownNodeType {
+        if pointee.extension == nil, let coreType = coreNodeType {
+            return coreType
+        }
         let typeString = String(cString: cmark_node_get_type_string(self))
         guard let nodeType = MarkdownNodeType(rawValue: typeString) else {
             fatalError("Unknown node type '\(typeString)' found.")
@@ -178,8 +114,43 @@ extension UnsafeNode {
         return nodeType
     }
 
+    private var coreNodeType: MarkdownNodeType? {
+        switch cmark_node_type(rawValue: UInt32(pointee.type)) {
+        case CMARK_NODE_DOCUMENT: .document
+        case CMARK_NODE_BLOCK_QUOTE: .blockquote
+        case CMARK_NODE_LIST: .list
+        case CMARK_NODE_ITEM: .item
+        case CMARK_NODE_CODE_BLOCK: .codeBlock
+        case CMARK_NODE_HTML_BLOCK: .htmlBlock
+        case CMARK_NODE_CUSTOM_BLOCK: .customBlock
+        case CMARK_NODE_PARAGRAPH: .paragraph
+        case CMARK_NODE_HEADING: .heading
+        case CMARK_NODE_THEMATIC_BREAK: .thematicBreak
+        case CMARK_NODE_TEXT: .text
+        case CMARK_NODE_SOFTBREAK: .softBreak
+        case CMARK_NODE_LINEBREAK: .lineBreak
+        case CMARK_NODE_CODE: .code
+        case CMARK_NODE_HTML_INLINE: .html
+        case CMARK_NODE_CUSTOM_INLINE: .customInline
+        case CMARK_NODE_EMPH: .emphasis
+        case CMARK_NODE_STRONG: .strong
+        case CMARK_NODE_LINK: .link
+        case CMARK_NODE_IMAGE: .image
+        case CMARK_NODE_ATTRIBUTE: .inlineAttributes
+        default: nil
+        }
+    }
+
     var children: UnsafeNodeSequence {
         .init(cmark_node_first_child(self))
+    }
+
+    var blockChildren: [MarkdownBlockNode] {
+        children.flatMap(MarkdownBlockNode.makeBlocks(unsafeNode:))
+    }
+
+    var inlineChildren: [MarkdownInlineNode] {
+        children.compactMap(MarkdownInlineNode.init(unsafeNode:))
     }
 
     var literal: String? {
@@ -191,101 +162,34 @@ extension UnsafeNode {
     }
 
     var isTaskListItem: Bool {
-        nodeType == .taskListItem
-    }
-
-    var listType: cmark_list_type {
-        cmark_node_get_list_type(self)
-    }
-
-    var listStart: Int {
-        Int(cmark_node_get_list_start(self))
-    }
-
-    var isTaskListItemChecked: Bool {
-        cmark_gfm_extensions_get_tasklist_item_checked(self)
-    }
-
-    var isTightList: Bool {
-        cmark_node_get_list_tight(self) != 0
-    }
-
-    var fenceInfo: String? {
-        cmark_node_get_fence_info(self).map(String.init(cString:))
-    }
-
-    var headingLevel: Int {
-        Int(cmark_node_get_heading_level(self))
-    }
-
-    var tableColumns: Int {
-        Int(cmark_gfm_extensions_get_table_columns(self))
+        pointee.extension != nil && nodeType == .taskListItem
     }
 
     var tableAlignments: [RawTableColumnAlignment] {
-        (0 ..< tableColumns).map { column in
-            let ascii = cmark_gfm_extensions_get_table_alignments(self)[column]
-            let scalar = UnicodeScalar(ascii)
-            let character = Character(scalar)
-            return .init(rawValue: character) ?? .none
-        }
+        let columns = Int(cmark_gfm_extensions_get_table_columns(self))
+        guard columns > 0, let alignments = cmark_gfm_extensions_get_table_alignments(self) else { return [] }
+        return (0 ..< columns).map { RawTableColumnAlignment(rawValue: Character(UnicodeScalar(alignments[$0]))) ?? .none }
     }
 }
 
 public enum MarkdownNodeType: String, Sendable {
-    case document
-    case blockquote = "block_quote"
-    case list
-    case item
-    case codeBlock = "code_block"
-    case htmlBlock = "html_block"
-    case paragraph
-    case heading
-    case thematicBreak = "thematic_break"
-    case text
-    case softBreak = "softbreak"
-    case lineBreak = "linebreak"
-    case code
-    case html = "html_inline"
-    case emphasis = "emph"
-    case strong
-    case link
-    case image
-    case none = "NONE"
-    case unknown = "<unknown>"
-
-    // Extensions
-
-    case strikethrough
-    case table
-    case tableHead = "table_header"
-    case tableRow = "table_row"
-    case tableCell = "table_cell"
-    case taskListItem = "tasklist"
+    case document, list, item, paragraph, heading, text, code, strong, link, image, strikethrough, table
+    case blockquote = "block_quote", codeBlock = "code_block", htmlBlock = "html_block", customBlock = "custom_block"
+    case thematicBreak = "thematic_break", softBreak = "softbreak", lineBreak = "linebreak", html = "html_inline"
+    case customInline = "custom_inline", emphasis = "emph", inlineAttributes = "attribute"
+    case none = "NONE", unknown = "<unknown>"
+    case tableHead = "table_header", tableRow = "table_row", tableCell = "table_cell", taskListItem = "tasklist"
 }
 
-struct UnsafeNodeSequence: Sequence {
-    struct Iterator: IteratorProtocol {
-        var node: UnsafeNode?
-
-        init(_ node: UnsafeNode?) {
-            self.node = node
-        }
-
-        mutating func next() -> UnsafeNode? {
-            guard let node else { return nil }
-            defer { self.node = cmark_node_next(node) }
-            return node
-        }
-    }
-
-    let node: UnsafeNode?
-
+struct UnsafeNodeSequence: Sequence, IteratorProtocol {
+    private var node: UnsafeNode?
     init(_ node: UnsafeNode?) {
         self.node = node
     }
 
-    func makeIterator() -> Iterator {
-        .init(node)
+    mutating func next() -> UnsafeNode? {
+        guard let current = node else { return nil }
+        node = cmark_node_next(current)
+        return current
     }
 }

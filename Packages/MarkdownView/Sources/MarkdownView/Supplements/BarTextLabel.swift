@@ -1,47 +1,31 @@
-//
-//  BarTextLabel.swift
-//  MarkdownView
-//
-
-import CoreText
-import Foundation
-import Litext
-import UIKit
-
-/// One line of plain text in a bar, drawn by the text engine with
-/// interaction off: cheaper than a platform label, and it takes no touch,
-/// click or selection from the bar's buttons.
-///
-/// The text engine wraps rather than truncates, so a line wider than the
-/// label is cut here, at the tail, with an ellipsis.
+/// Single-line, non-interactive bar caption that tail-truncates with an ellipsis.
 class BarTextLabel: TextLabelView {
     var text: String = "" {
         didSet {
-            guard oldValue != text else { return }
-            textDidChange()
+            if oldValue != text {
+                textDidChange()
+            }
         }
     }
 
     var font: UIFont = .systemFont(ofSize: UIFont.systemFontSize) {
         didSet {
-            guard oldValue != font else { return }
-            textDidChange()
+            if oldValue != font {
+                textDidChange()
+            }
         }
     }
 
-    var textColor: UIColor = BarTextLabel.defaultTextColor {
+    var textColor: UIColor = .label {
         didSet {
-            guard oldValue != textColor else { return }
-            textDidChange()
+            if oldValue != textColor {
+                textDidChange()
+            }
         }
     }
 
-    static var defaultTextColor: UIColor {
-        .label
-    }
-
-    /// The width the text was last cut to fit.
     private var fittedWidth: CGFloat = -1
+    private var textWidth: CGFloat?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -55,16 +39,10 @@ class BarTextLabel: TextLabelView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// One line of the font: its ascent, descent and leading.
     var lineHeight: CGFloat {
         ceil(font.ascender + abs(font.descender) + font.leading)
     }
 
-    /// The width of the whole text, measured once per change: the bar
-    /// lays out on every pass while a window resizes.
-    private var textWidth: CGFloat?
-
-    /// The whole text on one line, however wide.
     override var intrinsicContentSize: CGSize {
         let width = textWidth ?? ceil(width(of: text))
         textWidth = width
@@ -83,17 +61,18 @@ class BarTextLabel: TextLabelView {
         fitTextIfNeeded()
     }
 
+    private var attributes: [NSAttributedString.Key: Any] {
+        [.font: font, .foregroundColor: textColor]
+    }
+
     private func fitTextIfNeeded() {
         let width = bounds.width
         guard width != fittedWidth else { return }
         fittedWidth = width
         let fitted = NSAttributedString(string: Self.truncated(text, toFit: width, measure: self.width(of:)), attributes: attributes)
-        guard !attributedText.isEqual(to: fitted) else { return }
-        attributedText = fitted
-    }
-
-    private var attributes: [NSAttributedString.Key: Any] {
-        [.font: font, .foregroundColor: textColor]
+        if !attributedText.isEqual(to: fitted) {
+            attributedText = fitted
+        }
     }
 
     private func width(of string: String) -> CGFloat {
@@ -101,23 +80,19 @@ class BarTextLabel: TextLabelView {
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
-    /// `text` whole when it fits `width`, otherwise the longest start of it
-    /// that fits with an ellipsis after it. A label not yet given a width
-    /// shows the whole text.
     static func truncated(_ text: String, toFit width: CGFloat, measure: (String) -> CGFloat) -> String {
         guard width > 0, measure(text) > width else { return text }
-        let characters = Array(text)
-        var low = 0
-        var high = characters.count
+        let chars = Array(text)
+        var low = 0, high = chars.count
         while low < high {
-            let middle = (low + high + 1) / 2
-            if measure(String(characters[..<middle]) + "…") <= width {
-                low = middle
+            let mid = (low + high + 1) / 2
+            if measure(String(chars[..<mid]) + "…") <= width {
+                low = mid
             } else {
-                high = middle - 1
+                high = mid - 1
             }
         }
-        let head = String(characters[..<low]).trimmingCharacters(in: .whitespaces)
+        let head = String(chars[..<low]).trimmingCharacters(in: .whitespaces)
         return head.isEmpty ? "…" : head + "…"
     }
 }

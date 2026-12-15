@@ -2,8 +2,9 @@
 
 import PackageDescription
 
-/// MarkdownView, vendored from Lakr233/MarkdownView 4.6.7 for UIKit alone,
-/// without math or code highlighting. README.md says what changed.
+/// MarkdownView, vendored from Lakr233/MarkdownView 4.9.3 for UIKit alone,
+/// without math, code highlighting, SwiftUI wrapper, or streaming view.
+/// README.md says what changed.
 let package = Package(
     name: "MarkdownView",
     platforms: [
@@ -14,7 +15,7 @@ let package = Package(
         .library(name: "MarkdownParser", targets: ["MarkdownParser"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/Lakr233/Litext", from: "3.6.5"),
+        .package(url: "https://github.com/Lakr233/Litext", from: "3.8.2"),
         .package(url: "https://github.com/swiftlang/swift-cmark", from: "0.9.0"),
         .package(url: "https://github.com/nicklockwood/LRUCache", from: "1.3.0"),
     ],

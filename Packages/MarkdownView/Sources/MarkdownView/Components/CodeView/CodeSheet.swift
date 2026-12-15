@@ -1,47 +1,36 @@
-//
-//  CodeSheet.swift
-//  MarkdownView
-//
+enum CodeFileName {
+    private static let selfMapped = Set("sh fish c h cpp hpp swift kt java scala go rs zig py rb php lua r dart js jsx ts tsx html xml css scss vue json yaml toml ini sql graphql md dockerfile diff patch cs ps1 tex txt".split(separator: " ").map(String.init))
+    private static let aliases = [
+        "bash": "sh", "shell": "sh", "zsh": "sh", "c++": "cpp", "cc": "cpp", "objc": "m", "objective-c": "m", "objectivec": "m",
+        "kotlin": "kt", "golang": "go", "rust": "rs", "python": "py", "ruby": "rb", "perl": "pl", "elixir": "ex", "haskell": "hs",
+        "javascript": "js", "typescript": "ts", "yml": "yaml", "markdown": "md", "makefile": "mk", "csharp": "cs", "c#": "cs",
+        "fsharp": "fs", "powershell": "ps1", "latex": "tex", "text": "txt", "plaintext": "txt",
+    ]
 
-import Foundation
-import UIKit
+    static func fileName(forLanguage language: String) -> String {
+        let key = language.trimmingCharacters(in: .whitespaces).lowercased()
+        return "code." + (aliases[key] ?? (selfMapped.contains(key) ? key : "txt"))
+    }
+}
 
-/// The text a code block's sheet shows: its code, titled by its
-/// language, and what its menu copies and saves.
 struct CodeSheetContent {
     let title: String
     let code: NSAttributedString
-    /// The code as copied and saved.
     let text: String
     let fileName: String
 
     @MainActor
     init(_ codeView: CodeView) {
-        let language = codeView.language
-        // The fence's word as written, with only its first letter raised:
-        // "swift" reads as "Swift", and "objectiveC" keeps its inner capital.
-        title = language.isEmpty ? CodeSheetText.code : language.prefix(1).uppercased() + language.dropFirst()
+        let lang = codeView.language
+        title = lang.isEmpty ? CodeSheetText.code : lang.prefix(1).uppercased() + lang.dropFirst()
         code = codeView.textView.attributedText
         text = codeView.content
-        fileName = CodeFileName.fileName(forLanguage: codeView.language)
+        fileName = CodeFileName.fileName(forLanguage: lang)
     }
 
-    /// Copy, Download and Close for the sheet showing this code from `view`.
     @MainActor
     func menuActions(from view: @escaping () -> UIView?, close: @escaping () -> Void) -> SheetMenuActions {
-        let text = text
-        let fileName = fileName
-        return SheetMenuActions(
-            copy: {
-                FileExporter.copy(text)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-            },
-            download: {
-                guard let view = view() else { return }
-                FileExporter.export(Data(text.utf8), fileName: fileName, from: view)
-            },
-            close: close
-        )
+        SheetMenuActions.export(copyText: text, data: Data(text.utf8), fileName: fileName, from: view, close: close)
     }
 }
 
@@ -52,23 +41,26 @@ enum CodeSheetText {
 }
 
 @MainActor
-enum CodeSheetPresenter {
-    /// Presents `codeView`'s code in a half-height sheet that can be
-    /// pulled up to full height.
-    static func present(_ codeView: CodeView) {
-        guard let presenter = codeView.topPresentingViewController else { return }
-        let controller = CodeSheetViewController(content: CodeSheetContent(codeView))
-        let navigation = UINavigationController(rootViewController: controller)
-        navigation.modalPresentationStyle = .formSheet
-        if let sheet = navigation.sheetPresentationController {
+enum SheetPresenter {
+    static func present(_ controller: UIViewController, from source: UIView, style: UIModalPresentationStyle, mediumDetent: Bool = false) {
+        guard let presenter = source.topPresentingViewController else { return }
+        let nav = UINavigationController(rootViewController: controller)
+        nav.modalPresentationStyle = style
+        if mediumDetent, let sheet = nav.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
         }
-        presenter.present(navigation, animated: true)
+        presenter.present(nav, animated: true)
     }
 }
 
-/// A code block's text in a selectable text view.
+@MainActor
+enum CodeSheetPresenter {
+    static func present(_ codeView: CodeView) {
+        SheetPresenter.present(CodeSheetViewController(content: CodeSheetContent(codeView)), from: codeView, style: .formSheet, mediumDetent: true)
+    }
+}
+
 final class CodeSheetViewController: UIViewController {
     let textView = UITextView()
     private let content: CodeSheetContent
@@ -95,9 +87,6 @@ final class CodeSheetViewController: UIViewController {
         textView.frame = view.bounds
         textView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(textView)
-        navigationItem.rightBarButtonItem = .sheetMenu(content.menuActions(
-            from: { [weak self] in self?.view },
-            close: { [weak self] in self?.dismiss(animated: true) }
-        ))
+        navigationItem.rightBarButtonItem = .sheetMenu(content.menuActions(from: { [weak self] in self?.view }, close: { [weak self] in self?.dismiss(animated: true) }))
     }
 }
