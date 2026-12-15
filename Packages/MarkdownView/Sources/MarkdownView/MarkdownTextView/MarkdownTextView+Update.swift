@@ -12,32 +12,14 @@ extension MarkdownTextView {
     func updateTextExecute() {
         assert(Thread.isMainThread)
 
-        var oldViews: Set<UIView> = .init()
         for view in contextViews {
-            oldViews.insert(view)
-            if let view = view as? CodeView {
-                viewProvider.stashCodeView(view)
-                continue
-            }
-            if let view = view as? TableView {
-                viewProvider.stashTableView(view)
-                continue
-            }
-            assertionFailure()
+            view.removeFromSuperview()
         }
-
-        viewProvider.reorderViews(matching: contextViews)
-        let ownedContextViews = contextViews
         contextViews.removeAll()
 
-        let artifacts = TextBuilder.build(
-            view: self,
-            viewProvider: viewProvider,
-            ownedContextViews: ownedContextViews
-        )
+        let artifacts = TextBuilder.build(view: self)
         textLabelView.attributedText = artifacts.document
         contextViews = artifacts.subviews
-        blockFragmentCache = artifacts.fragmentCache
 
         for view in artifacts.subviews {
             if let view = view as? CodeView {
@@ -48,14 +30,10 @@ extension MarkdownTextView {
             }
         }
 
-        for goneView in oldViews where !artifacts.subviews.contains(goneView) {
-            goneView.removeFromSuperview()
-        }
+        textLabelView.setNeedsLayout()
+        setNeedsLayout()
 
-        textLabelView.markNeedsLayout()
-        markNeedsLayout()
-
-        textLabelView.markNeedsDisplay()
-        markNeedsDisplay()
+        textLabelView.setNeedsDisplay()
+        setNeedsDisplay()
     }
 }

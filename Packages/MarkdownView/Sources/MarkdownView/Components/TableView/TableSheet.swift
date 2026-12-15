@@ -46,16 +46,6 @@ struct TableSheetContent {
             close: close
         )
     }
-
-    /// A table in sheet mode showing every row.
-    @MainActor
-    func makeTableView() -> TableView {
-        let tableView = TableView(mode: .sheet)
-        tableView.setTheme(theme)
-        tableView.setContents(contents, columnAlignments: columnAlignments)
-        tableView.linkHandler = linkHandler
-        return tableView
-    }
 }
 
 // UIKit shows the sheet in TableSheetViewController.

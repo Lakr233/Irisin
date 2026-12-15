@@ -88,7 +88,6 @@ extension TableView {
     /// hidden — Copy first — rather than drawn past the table's edge, where
     /// no tap could reach it. Download is in the sheet Expand opens.
     func layoutTitleBar() {
-        guard mode == .inline else { return }
         let height = titleHeight
         let glyph = TableHeaderAccessory.glyphSize
         let leading = tableViewPadding + layoutMetrics.horizontalCellPadding

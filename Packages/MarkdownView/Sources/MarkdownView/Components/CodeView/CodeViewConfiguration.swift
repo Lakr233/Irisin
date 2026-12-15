@@ -11,16 +11,7 @@ enum CodeViewConfiguration {
     nonisolated static let barPadding: CGFloat = 8
     nonisolated static let codePadding: CGFloat = 8
     nonisolated static let codeLineSpacing: CGFloat = 4
-    nonisolated static let lineNumberWidth: CGFloat = 40
     nonisolated static let lineNumberPadding: CGFloat = 8
-
-    static func intrinsicHeight(
-        for content: String,
-        theme: MarkdownTheme = .default
-    ) -> CGFloat {
-        let numberOfRows = content.components(separatedBy: .newlines).count
-        return intrinsicHeight(lineCount: numberOfRows, theme: theme)
-    }
 
     static func intrinsicHeight(
         lineCount: Int,
@@ -63,7 +54,6 @@ extension CodeView {
     }
 
     private func setupButtons() {
-        setupPreviewButton()
         setupCopyButton()
         setupBarButton(expandButton, symbol: CodeView.expandSymbol, title: TableTitleText.expand, action: #selector(handleExpand(_:)))
     }
@@ -78,11 +68,9 @@ extension CodeView {
         layoutScrollViewAndTextView(barHeight: barHeight)
     }
 
-    /// Lays the bar's buttons out from the trailing edge: Expand, Copy, then
-    /// Preview when there is a handler, then the host's actions.
+    /// Lays the bar's buttons out from the trailing edge: Expand, then Copy.
     private func layoutButtons() {
         let buttonSize = CGSize(width: TableTitleBar.buttonWidth, height: 44)
-        previewButton.isHidden = previewAction == nil
         var trailing = barView.bounds.width - 4
         for button in barButtons where !button.isHidden {
             trailing -= buttonSize.width
@@ -154,17 +142,6 @@ private extension CodeView {
         barView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         addSubview(barView)
         barView.addSubview(languageLabel)
-    }
-
-    func setupPreviewButton() {
-        let previewImage = UIImage(
-            systemName: "eye",
-            withConfiguration: UIImage.SymbolConfiguration(scale: .small)
-        )
-        previewButton.setImage(previewImage, for: .normal)
-        previewButton.tintColor = .label
-        previewButton.addTarget(self, action: #selector(handlePreview(_:)), for: .touchUpInside)
-        barView.addSubview(previewButton)
     }
 
     func setupCopyButton() {

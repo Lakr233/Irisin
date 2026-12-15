@@ -24,7 +24,7 @@ struct MaintainerScripts {
     /// Called once a script has been started, whatever it did: what the
     /// installer remembers of the tree's shape is that script's to change.
     /// ElleKit's postinst replacing `Library/MobileSubstrate/DynamicLibraries`
-    /// with a link is the case (`Documentation/InstallerCaseStudies.md`), and
+    /// with a link is the case (covered by `DpkgParityTests`), and
     /// it is here rather than at the seventeen places that run a script.
     let forgetPaths: () -> Void
     /// `IRISIN_INSTALLER_*` (`InstallerIdentity`), which dpkg never sets.

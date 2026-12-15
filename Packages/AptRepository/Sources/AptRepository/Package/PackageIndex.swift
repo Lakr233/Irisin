@@ -27,12 +27,6 @@ public struct PackageIndex: Sendable {
 
     // MARK: - QUERIES
 
-    /// grab every package identity, useful for search
-    /// - Returns: identities
-    public func obtainAllPackageIdentity() -> [String] {
-        db.identities()
-    }
-
     /// grab a summary of a package
     /// - Parameter identity: identity of the package
     /// - Returns: summary of them
@@ -79,13 +73,6 @@ public struct PackageIndex: Sendable {
     /// - Returns: packages
     public func obtainPackage(by author: String) -> [Package] {
         db.packages(by: author)
-    }
-
-    /// grab package written by author
-    /// - Parameter author: author name
-    /// - Returns: package identities
-    public func obtainAvailablePackageList(writtenBy author: String) -> [String] {
-        db.identities(by: author)
     }
 
     /// returns installed packages
@@ -189,13 +176,6 @@ public struct PackageIndex: Sendable {
     /// catalogue written before 5.0 may still hold another's.
     public func updateOffer(in record: Package, over current: String) -> Package? {
         record.update(over: current, device: AptEnvironment.current.deviceArchitecture)
-    }
-
-    /// search with virtual package identity that provided by package in return value
-    /// - Parameter withIdentity: package identity
-    /// - Returns: package that provides this virtual package
-    public func obtainVirtualPackageReference(withIdentity: String) -> [String] {
-        db.virtualProviders(of: withIdentity)
     }
 
     /// search for record table, get the last modification time if available

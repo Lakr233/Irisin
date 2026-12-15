@@ -54,20 +54,11 @@ final class TableTapControl: UIControl {
         imageView.image = UIImage(systemName: name, withConfiguration: configuration)
     }
 
-    var symbolImage: UIImage? {
-        imageView.image
-    }
-
     func setAccessibleTitle(_ title: String?) {
         accessibilityLabel = title
     }
 
     @objc private func fire() {
-        handler?()
-    }
-
-    /// What a tap does, without a touch; for accessibility and tests.
-    func performTap() {
         handler?()
     }
 

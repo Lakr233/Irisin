@@ -13,23 +13,17 @@ import UIKit
 @MainActor
 final class BlockProcessor {
     private let theme: MarkdownTheme
-    private let viewProvider: ReusableViewProvider
     private let context: MarkdownContent
     private let thematicBreakDrawing: TextBuilder.DrawingCallback?
-    private let inlineTextDecoration: TextBuilder.InlineTextDecoration?
 
     init(
         theme: MarkdownTheme,
-        viewProvider: ReusableViewProvider,
         context: MarkdownContent,
-        thematicBreakDrawing: TextBuilder.DrawingCallback?,
-        inlineTextDecoration: TextBuilder.InlineTextDecoration?
+        thematicBreakDrawing: TextBuilder.DrawingCallback?
     ) {
         self.theme = theme
-        self.viewProvider = viewProvider
         self.context = context
         self.thematicBreakDrawing = thematicBreakDrawing
-        self.inlineTextDecoration = inlineTextDecoration
     }
 
     func processHeading(level _: Int, contents: [MarkdownInlineNode]) -> NSAttributedString {
@@ -39,7 +33,7 @@ final class BlockProcessor {
             paragraph.paragraphSpacing = theme.spacings.paragraph
             paragraph.paragraphSpacingBefore = theme.spacings.headingBefore
         } content: {
-            let string = contents.render(theme: theme, context: context, decoration: inlineTextDecoration)
+            let string = contents.render(theme: theme, context: context)
             let fullRange = NSRange(location: 0, length: string.length)
             string.enumerateAttribute(.font, in: fullRange, options: []) { value, range, _ in
                 // Inline code keeps its monospaced face inside a heading.
@@ -58,7 +52,7 @@ final class BlockProcessor {
             paragraph.paragraphSpacing = theme.spacings.paragraph
             paragraph.lineSpacing = 4
         } content: {
-            let rendered = contents.render(theme: theme, context: context, decoration: inlineTextDecoration)
+            let rendered = contents.render(theme: theme, context: context)
             if rendered.length == 0 {
                 return NSMutableAttributedString(string: " ", attributes: [.font: theme.fonts.body])
             }
@@ -84,22 +78,20 @@ final class BlockProcessor {
         content: String
     ) -> (NSAttributedString, CodeView) {
         let content = content.deletingSuffix(of: .whitespacesAndNewlines)
-        let codeView = viewProvider.acquireCodeView()
+        let codeView = CodeView(frame: .zero)
         codeView.theme = theme
         codeView.language = language ?? ""
         codeView.content = content
-        let appearance = ContextViewAttachment.Appearance.of(codeView)
         let text = buildWithParagraphSync { paragraph in
             // Reserve exactly what the view will occupy. Estimating the height from
             // the source text instead lets the two numbers drift apart, and the view
             // then paints over whatever follows it.
-            paragraph.minimumLineHeight = appearance.size.height
+            paragraph.minimumLineHeight = codeView.intrinsicContentSize.height
         } content: {
             .init(string: TextLabel.Attachment.replacementText, attributes: [
                 .font: theme.fonts.body,
                 .litextAttachment: ContextViewAttachment(
-                    representation: .init(string: content + "\n"),
-                    appearance: appearance
+                    representation: .init(string: content + "\n")
                 ),
                 .contextView: codeView,
             ])
@@ -126,7 +118,7 @@ final class BlockProcessor {
                 assertionFailure("Blockquote should only contain paragraphs after flattening")
                 continue
             }
-            let paragraphContent = content.render(theme: theme, context: context, decoration: inlineTextDecoration)
+            let paragraphContent = content.render(theme: theme, context: context)
             result.append(paragraphContent)
             if !result.string.hasSuffix("\n") {
                 result.append(NSAttributedString(string: "\n", attributes: [.font: theme.fonts.body]))
@@ -162,45 +154,27 @@ final class BlockProcessor {
         columnAlignments: [RawTableColumnAlignment],
         rows: [RawTableRow]
     ) -> (NSAttributedString, TableView) {
-        let tableView = viewProvider.acquireTableView()
-        let representedText: NSAttributedString
-        if let reused = tableView.representedText(
-            reusingRows: rows,
-            columnAlignments: columnAlignments,
-            theme: theme,
-            content: context
-        ) {
-            representedText = reused
-        } else {
-            let contents = rows.map {
-                $0.cells.map { rawCell in
-                    rawCell.content.render(theme: theme, context: context, decoration: inlineTextDecoration)
-                }
+        let tableView = TableView(frame: .zero)
+        let contents = rows.map {
+            $0.cells.map { rawCell in
+                rawCell.content.render(theme: theme, context: context)
             }
-            let allContent = contents
-                .map { $0.map(\.string).joined(separator: "\t") }
-                .joined(separator: "\n")
-            representedText = NSAttributedString(string: allContent + "\n")
-            tableView.setTheme(theme)
-            tableView.setContents(contents, columnAlignments: columnAlignments)
-            tableView.rememberRenderedSource(
-                rows: rows,
-                columnAlignments: columnAlignments,
-                theme: theme,
-                content: context,
-                representedText: representedText
-            )
         }
+        let allContent = contents
+            .map { $0.map(\.string).joined(separator: "\t") }
+            .joined(separator: "\n")
+        let representedText = NSAttributedString(string: allContent + "\n")
+        tableView.setTheme(theme)
+        tableView.setContents(contents, columnAlignments: columnAlignments)
+        tableView.sourceRows = rows
 
-        let appearance = ContextViewAttachment.Appearance.of(tableView)
         let text = buildWithParagraphSync { paragraph in
-            paragraph.minimumLineHeight = appearance.size.height
+            paragraph.minimumLineHeight = tableView.intrinsicContentHeight
         } content: {
             .init(string: TextLabel.Attachment.replacementText, attributes: [
                 .font: theme.fonts.body,
                 .litextAttachment: ContextViewAttachment(
-                    representation: representedText,
-                    appearance: appearance
+                    representation: representedText
                 ),
                 .contextView: tableView,
             ])

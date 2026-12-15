@@ -119,16 +119,6 @@ public final class RepositoryCenter {
     public let networkingTimeout = 20
     @AptSetting(key: "\(kRepositoryCenterIdentity).networkingVerboseLogging", defaultValue: false)
     public var networkingVerboseLogging: Bool
-    @AptSetting(key: "\(kRepositoryCenterIdentity).networkingRedirect", defaultValue: Data())
-    private var _networkingRedirect: Data
-    public var networkingRedirect: [URL: URL] {
-        set {
-            _networkingRedirect = (try? JSONEncoder().encode(newValue)) ?? Data()
-        }
-        get {
-            (try? JSONDecoder().decode([URL: URL].self, from: _networkingRedirect)) ?? [:]
-        }
-    }
 
     /// The headers, timeout and logging switch a download runs with, taken
     /// when the update is dispatched.

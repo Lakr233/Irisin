@@ -112,19 +112,6 @@ public extension RepositoryCenter {
         return [URL](repositories.keys).sorted { $0.absoluteString < $1.absoluteString }
     }
 
-    /// modify repository within sync call block
-    /// - Parameters:
-    ///   - url: the url of repository
-    ///   - withUpdate: modify the value passed in this sync inout block
-    func updateRepository(withUrl url: URL, withUpdate: (inout Repository) -> Void) {
-        guard var builder = repositories[url] else {
-            aptLog(self, "requesting update on repository \(url.absoluteString) was not found")
-            return
-        }
-        withUpdate(&builder)
-        commit(builder)
-    }
-
     /// delete repository, default will save it to history
     /// - Parameter withUrl: the url of repository
     @discardableResult
@@ -273,6 +260,19 @@ public extension RepositoryCenter {
 }
 
 extension RepositoryCenter {
+    /// modify repository within sync call block
+    /// - Parameters:
+    ///   - url: the url of repository
+    ///   - withUpdate: modify the value passed in this sync inout block
+    func updateRepository(withUrl url: URL, withUpdate: (inout Repository) -> Void) {
+        guard var builder = repositories[url] else {
+            aptLog(self, "requesting update on repository \(url.absoluteString) was not found")
+            return
+        }
+        withUpdate(&builder)
+        commit(builder)
+    }
+
     /// The repository as the center now knows it: in memory now, and on
     /// disk once the writes before it are.
     func commit(_ repository: Repository) {

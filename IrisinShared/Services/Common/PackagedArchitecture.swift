@@ -32,7 +32,7 @@ nonisolated enum PackagedArchitecture {
     /// Independent of the app's plist and installed package mix: the layout
     /// reported by the bootstrap's runtime library determines its package
     /// architecture, which is distinct from the CPU's Mach-O architecture.
-    /// Apple TV serves RootHide alone (Documentation/AppleTV.md), so the
+    /// Apple TV serves RootHide alone, so the
     /// launchpad there takes its one architecture, the simulator's stand-in
     /// root included.
     static let detected: String = {

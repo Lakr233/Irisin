@@ -4,8 +4,7 @@
 //
 
 import CoreText
-import Litext
-import UIKit
+import Foundation
 
 // MARK: - TextBuilder Callback Types
 
@@ -14,17 +13,6 @@ extension TextBuilder {
     typealias BulletDrawingCallback = (CGContext, CTLine, CGPoint, Int) -> Void
     typealias CheckboxDrawingCallback = (CGContext, CTLine, CGPoint, Bool) -> Void
     typealias NumberedDrawingCallback = (CGContext, CTLine, CGPoint, Int) -> Void
-    /// One run of rendered body text, as the view wants it shown —
-    /// ``MarkdownTextView/decorate(inlineText:theme:)`` seen from the builder.
-    /// The theme is not a parameter because a build has exactly one.
-    typealias InlineTextDecoration = (NSAttributedString) -> NSAttributedString
-}
-
-// MARK: - RenderText
-
-struct RenderText {
-    let attributedString: NSAttributedString
-    let fullWidthAttachments: [TextLabel.Attachment]
 }
 
 // MARK: - String Extension

@@ -64,7 +64,7 @@ final class ScribbleLetterView: UIView {
     /// Cycles forever: draw, wait `loopPause`, un-write at half duration, draw again.
     var loops = false
 
-    /// When `play()` or `replay()` starts from a fully drawn state, un-write to 0 before drawing.
+    /// When `play()` starts from a fully drawn state, un-write to 0 before drawing.
     var rewindsBeforePlay = false
 
     /// Seconds to hold the drawn text before a loop un-writes it. `.infinity` holds it until playback stops.
@@ -105,12 +105,6 @@ final class ScribbleLetterView: UIView {
         // Decorative like UILabel: touches go to whatever is behind it.
         isUserInteractionEnabled = false
         isAccessibilityElement = true
-        #if os(tvOS)
-            // tvOS starts at 17, where `traitCollectionDidChange` is deprecated.
-            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Self, _: UITraitCollection) in
-                view.applyColor()
-            }
-        #endif
         rebuild()
     }
 
@@ -132,17 +126,6 @@ final class ScribbleLetterView: UIView {
         displayLink?.invalidate()
         displayLink = nil
         setPlaying(false)
-    }
-
-    /// Draws from the start. Only a fully drawn view un-writes first, and only with `rewindsBeforePlay`.
-    func replay() {
-        runPlayback(from: currentProgress >= 1 ? 1 : 0, looping: false)
-    }
-
-    /// Stops playback and shows the full text.
-    func reset() {
-        pause()
-        setProgress(1)
     }
 
     private func runPlayback(from start: Double, looping: Bool) {
@@ -343,14 +326,12 @@ final class ScribbleLetterView: UIView {
         }
     }
 
-    #if !os(tvOS)
-        override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-            super.traitCollectionDidChange(previousTraitCollection)
-            if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
-                applyColor()
-            }
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+            applyColor()
         }
-    #endif
+    }
 
     private func applyColor() {
         let resolved = color.resolvedColor(with: traitCollection).cgColor

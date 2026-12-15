@@ -12,10 +12,6 @@ import UIKit
 /// user's default text size; each scales with Dynamic Type along the curve
 /// of the nearest system text style (`textStyle`).
 enum TypeSize: CGFloat {
-    /// The welcome page's title, the one text larger than a screen title.
-    case display = 32
-    /// Screen titles.
-    case largeTitle = 28
     /// Package names, iPad section titles.
     case title = 22
     /// Section headlines, nav card titles.
@@ -37,7 +33,6 @@ enum TypeSize: CGFloat {
 
     var textStyle: UIFont.TextStyle {
         switch self {
-        case .display, .largeTitle: .largeTitle
         case .title, .icon: .title2
         case .headline: .title3
         case .body: .body
@@ -97,10 +92,6 @@ extension UIFont {
     /// Computed, not stored: a font is scaled for the content size category
     /// in force when it is made, so a view created after the user changes the
     /// text size must get a fresh one.
-    static var largeTitle: UIFont {
-        type(TypeSize.largeTitle, emphasized: true)
-    }
-
     static var title: UIFont {
         type(TypeSize.title, emphasized: true)
     }

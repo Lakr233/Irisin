@@ -69,8 +69,6 @@ extension MarkdownTextView {
 
     private func syncCodeView(_ codeView: CodeView, with run: TextLabel.LayoutRun) {
         codeView.textView.delegate = self
-        codeView.previewAction = codePreviewHandler
-        codeView.actionProvider = codeBlockActionProvider
         placeContextView(
             codeView,
             at: contextViewFrame(for: run, height: codeView.intrinsicContentSize.height)

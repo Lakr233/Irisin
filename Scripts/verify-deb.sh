@@ -33,6 +33,10 @@ if grep -Eq '(^|,)[[:space:]]*launchctl([[:space:](,]|$)' <<<"$depends"; then
     echo "error: package still depends on launchctl" >&2
     exit 65
 fi
+if grep -Eq '(^|,)[[:space:]]*uikittools([[:space:](,]|$)' <<<"$depends"; then
+    echo "error: package must not depend on uikittools" >&2
+    exit 65
+fi
 
 contents="$(dpkg-deb --contents "$deb")"
 for payload in \
@@ -109,6 +113,12 @@ do
         exit 65
     fi
 done
+
+# icli (and IOKit/libarchive with it) is the helper's alone: irisind links IrisinProtocol only.
+if otool -L "$installed/usr/libexec/irisind" | grep -Eq 'IOKit|libarchive'; then
+    echo "error: irisind must not link IOKit or libarchive; only irisin-install may" >&2
+    exit 65
+fi
 
 postinst="$(dpkg-deb -I "$deb" postinst)"
 prerm="$(dpkg-deb -I "$deb" prerm)"

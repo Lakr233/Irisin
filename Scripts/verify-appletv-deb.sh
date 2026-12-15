@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # What Irisin's Apple TV package must hold, read back from the .deb itself
-# (Scripts/package-appletv-deb.sh makes it; Documentation/AppleTV.md).
+# (Scripts/package-appletv-deb.sh makes it).
 
 set -Eeuo pipefail
 
@@ -25,6 +25,7 @@ field() { dpkg-deb -f "$deb" "$1"; }
 [[ "$(field Version)" == "$version" ]] || fail "Version is not $version"
 [[ "$(field Architecture)" == "$architecture" ]] || fail "Architecture is not $architecture"
 [[ "$(field Depends)" == "firmware (>= $minimum_tvos)" ]] || fail "Depends is not firmware (>= $minimum_tvos)"
+grep -Eq '(^|,)[[:space:]]*uikittools([[:space:](,]|$)' <<<"$(field Depends)" && fail "package must not depend on uikittools"
 LC_ALL=C field Description | grep -qi 'jailbreak' && fail "the description says jailbreak; it is custom firmware"
 
 contents="$(dpkg-deb --contents "$deb" 2>/dev/null)"
@@ -75,7 +76,7 @@ for binary in "$work/root/usr/libexec/irisind" "$work/root/usr/libexec/irisin-in
 done
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$work/root/Library/LaunchDaemons/wiki.qaq.irisind.plist")" == /usr/libexec/irisind ]] \
     || fail "the launchd plist does not point at /usr/libexec/irisind"
-# icli (and IOKit with it) is the helper's alone: the daemon links IrisinProtocol.
-otool -L "$work/root/usr/libexec/irisind" | grep -q 'IOKit' && fail "irisind links icli; only the helper may"
+# icli (and IOKit/libarchive with it) is the helper's alone: the daemon links IrisinProtocol.
+otool -L "$work/root/usr/libexec/irisind" | grep -Eq 'IOKit|libarchive' && fail "irisind links IOKit or libarchive; only the helper may"
 
 echo "Verified Irisin (Apple TV): $deb"

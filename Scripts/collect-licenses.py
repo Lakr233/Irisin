@@ -10,9 +10,8 @@ hand-kept copy that drifts (adapted from iGhostVT's and Fila's):
   2. code copied into the app's own targets — a Swift file whose header
      comment names a license (FluentIcon.swift, from Microsoft's Fluent UI
      System Icons) ships that header;
-  3. the local packages under Packages/ that carry a LICENSE, and the
-     notices nested in them for what they vendor (Runestone carries
-     Tree-sitter's and each grammar's);
+  3. the local packages under Packages/ that carry a LICENSE, and any
+     nested notices for what they vendor;
   4. every package pinned in Package.resolved — its checkout under
      SourcePackages, and its binary artifacts beside it, are walked for
      LICENSE / COPYING / NOTICE files and whatever sits in a Licenses
@@ -149,8 +148,7 @@ def local_entries(project, homepage):
         if not os.path.isfile(os.path.join(directory, "LICENSE")):
             continue
         url = f"{homepage}/tree/main/Packages/{package}"
-        # a vendored package names what it vendors beside it:
-        # Runestone/Sources/TreeSitter/LICENSE
+        # a vendored package may carry nested notices beside its own LICENSE
         for path in license_files(directory):
             parent = os.path.dirname(path)
             name = package if parent == directory else os.path.basename(parent)
@@ -227,7 +225,7 @@ def package_entries(project, source_packages):
             elif suffix:
                 entries.append(entry(suffix, None, url, text))
             else:
-                # a notice beside what it covers: TreeSitter/LICENSE,
+                # a notice beside what it covers:
                 # WCDBSwift.xcframework/LICENSE
                 name = os.path.splitext(os.path.basename(os.path.dirname(path)))[0]
                 entries.append(entry(name, None, url, text))

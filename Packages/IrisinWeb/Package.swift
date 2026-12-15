@@ -2,7 +2,7 @@
 import PackageDescription
 
 /// Managing a device from a browser on the local network
-/// (Documentation/WebManagement.md): the HTTP server on Network.framework,
+/// for browser-based device management: the HTTP server on Network.framework,
 /// the six-digit code and the key derived from it, and the sealed envelope
 /// every call travels in. Nothing outside the system, no UIKit: the app and
 /// the Apple TV launcher answer the calls (`WebResponder`) and hand it the

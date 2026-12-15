@@ -110,7 +110,7 @@ public struct ResolutionPlan: Sendable {
     /// unneeded package that depends on it is not chosen as well.
     public static func removable(_ chosen: Set<String>, unneeded: [String: [String]]) -> Set<String> {
         var selected = chosen.intersection(unneeded.keys)
-        while case let blocked = selected.filter({ unneeded[$0]!.contains { !selected.contains($0) } }),
+        while case let blocked = selected.filter({ (unneeded[$0] ?? []).contains { !selected.contains($0) } }),
               !blocked.isEmpty
         {
             selected.subtract(blocked)

@@ -14,15 +14,13 @@ extension [MarkdownInlineNode] {
     @MainActor
     func render(
         theme: MarkdownTheme,
-        context: MarkdownContent,
-        decoration: TextBuilder.InlineTextDecoration? = nil
+        context: MarkdownContent
     ) -> NSMutableAttributedString {
         let result = NSMutableAttributedString()
         for node in self {
             result.append(node.render(
                 theme: theme,
-                context: context,
-                decoration: decoration
+                context: context
             ))
         }
         return result
@@ -33,18 +31,12 @@ extension MarkdownInlineNode {
     @MainActor
     func render(
         theme: MarkdownTheme,
-        context: MarkdownContent,
-        decoration: TextBuilder.InlineTextDecoration? = nil
+        context: MarkdownContent
     ) -> NSAttributedString {
         assert(Thread.isMainThread)
         switch self {
         case let .text(string):
-            // Past the cache, never into it: a decoration may carry an
-            // attachment, and an attachment holds a view, which belongs to the
-            // one text view it was built for rather than to every view that
-            // draws the same words.
-            let rendered = context.cachedBodyText(string, theme: theme)
-            return decoration?(rendered) ?? rendered
+            return context.cachedBodyText(string, theme: theme)
         case .softBreak:
             return context.cachedBodyText(" ", theme: theme)
         case .lineBreak:
@@ -56,7 +48,7 @@ extension MarkdownInlineNode {
         case let .emphasis(children):
             let ans = NSMutableAttributedString()
             children
-                .map { $0.render(theme: theme, context: context, decoration: decoration) }
+                .map { $0.render(theme: theme, context: context) }
                 .forEach { ans.append($0) }
             ans.addAttributes(
                 [
@@ -69,7 +61,7 @@ extension MarkdownInlineNode {
         case let .strong(children):
             let ans = NSMutableAttributedString()
             children
-                .map { $0.render(theme: theme, context: context, decoration: decoration) }
+                .map { $0.render(theme: theme, context: context) }
                 .forEach { ans.append($0) }
             ans.enumerateAttribute(.font, in: NSRange(location: 0, length: ans.length)) { value, range, _ in
                 guard let font = value as? UIFont, font != theme.fonts.body else {
@@ -85,7 +77,7 @@ extension MarkdownInlineNode {
         case let .strikethrough(children):
             let ans = NSMutableAttributedString()
             children
-                .map { $0.render(theme: theme, context: context, decoration: decoration) }
+                .map { $0.render(theme: theme, context: context) }
                 .forEach { ans.append($0) }
             ans.addAttributes(
                 [.strikethroughStyle: NSUnderlineStyle.thick.rawValue],
@@ -95,7 +87,7 @@ extension MarkdownInlineNode {
         case let .link(destination, children):
             let ans = NSMutableAttributedString()
             children
-                .map { $0.render(theme: theme, context: context, decoration: decoration) }
+                .map { $0.render(theme: theme, context: context) }
                 .forEach { ans.append($0) }
             ans.addAttributes(
                 [

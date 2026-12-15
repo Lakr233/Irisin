@@ -100,9 +100,10 @@ public struct ResolutionPool: Sendable {
                     try Task.checkCancellation()
                 }
                 for version in package.payload.keys.sorted(by: { DebianVersion.compare($0, $1) > 0 }) {
+                    guard let fields = package.payload[version] else { continue }
                     let record = Package(
                         identity: package.identity,
-                        payload: [version: package.payload[version]!],
+                        payload: [version: fields],
                         repoRef: package.repoRef
                     )
                     guard record.supports(architecture: snapshot.architecture),

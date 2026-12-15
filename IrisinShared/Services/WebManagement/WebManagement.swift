@@ -9,7 +9,7 @@ import Foundation
 import IrisinWeb
 
 /// Managing this device from a browser on the local network
-/// (Documentation/WebManagement.md): the server of one start, the code it
+/// (served via IrisinWeb): the server of one start, the code it
 /// shows, and the owner's answers. The launchpad serves while it is open
 /// and stops when it goes; every change a browser asks for is put to the
 /// owner here first, one at a time, and goes ahead only on their yes.
@@ -62,10 +62,6 @@ final class WebManagement {
     /// the bundle.
     private static var webRoot: URL? {
         Bundle.main.resourceURL?.appendingPathComponent("WebUI", isDirectory: true)
-    }
-
-    var isServing: Bool {
-        server != nil
     }
 
     /// Serves with a fresh code. A server already up keeps its own.

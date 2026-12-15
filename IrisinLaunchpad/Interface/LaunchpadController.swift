@@ -7,7 +7,7 @@ import AptRepository
 import Combine
 import UIKit
 
-/// The launchpad's one screen (Documentation/WebManagement.md): the QR
+/// The launchpad's one screen: the QR
 /// code, and under it the address and code it carries, for a browser on
 /// the same network; a line at the foot when there is something going on.
 /// The owner's answers come up over it as the system's alert

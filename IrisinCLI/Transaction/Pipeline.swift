@@ -6,7 +6,7 @@ import IrisinClient
 import IrisinProtocol
 
 /// The app's queue, cut down to one solve and one run
-/// (Documentation/CommandLine.md, "The pipeline"): resolve, show, download,
+/// CLI pipeline: resolve, show, download,
 /// prepare, run through irisind, tell the app.
 struct Pipeline {
     let context: Context

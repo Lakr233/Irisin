@@ -35,7 +35,7 @@ public enum DebianPreparation {
     /// and a process that starts in the C locale fails a UTF-8 name in a PAX
     /// header. A UTF-8 LC_CTYPE on this thread only, restored after; never
     /// `setlocale`, which is process-wide.
-    static func withUTF8Names<T>(_ body: () throws -> T) rethrows -> T {
+    public static func withUTF8Names<T>(_ body: () throws -> T) rethrows -> T {
         let previous = uselocale(nil)
         guard let base = duplocale(previous) else { return try body() }
         guard let utf8 = newlocale(LC_CTYPE_MASK, "UTF-8", base) else {

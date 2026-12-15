@@ -78,7 +78,6 @@ final class AptDatabaseTests: XCTestCase {
 
         XCTAssertEqual(index.obtainPackage(with: "com.example.only-b", in: Self.repoB)?.latestVersion, "0.1")
         XCTAssertNil(index.obtainPackage(with: "com.example.only-b", in: Self.repoA))
-        XCTAssertEqual(index.obtainAllPackageIdentity().count, 304)
     }
 
     /// the batch a list asks for: one repository's packages among the
@@ -124,15 +123,6 @@ final class AptDatabaseTests: XCTestCase {
         seed()
         XCTAssertEqual(Set(index.obtainAuthorList()), ["Filler Author", "Alice, Bob", "Carol"])
         XCTAssertEqual(index.obtainPackage(by: "Alice, Bob").count, 2)
-        XCTAssertEqual(index.obtainAvailablePackageList(writtenBy: "Alice, Bob"), ["com.example.shared"])
-        XCTAssertEqual(index.obtainAvailablePackageList(writtenBy: "Filler Author").count, 300)
-    }
-
-    func testVirtualPackages() {
-        seed()
-        XCTAssertEqual(index.obtainVirtualPackageReference(withIdentity: "virtual-one"), ["com.example.provider"])
-        XCTAssertEqual(index.obtainVirtualPackageReference(withIdentity: "virtual-two"), ["com.example.provider"])
-        XCTAssertEqual(index.obtainVirtualPackageReference(withIdentity: "nothing"), [])
     }
 
     func testInstalledAndUpdates() {
@@ -240,7 +230,6 @@ final class AptDatabaseTests: XCTestCase {
 
         db.deletePackages(of: Self.repoA)
         XCTAssertEqual(index.obtainPackageList(in: Self.repoA).count, 0)
-        XCTAssertEqual(index.obtainVirtualPackageReference(withIdentity: "virtual-one"), [])
         XCTAssertEqual(index.search("Filler").count, 0)
     }
 

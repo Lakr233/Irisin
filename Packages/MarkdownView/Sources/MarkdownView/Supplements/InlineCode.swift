@@ -265,22 +265,3 @@ open class InlineCodeLineRenderer: TextLabel.LineRenderer {
         }
     }
 }
-
-/// The layout ``MarkdownTextLabelView`` used to return, which draws the
-/// pills itself.
-@available(*, deprecated, message: "Set an InlineCodeLineRenderer as the label's lineRenderer instead; it works with any layout.")
-open class MarkdownTextLayout: TextLabel.Layout {
-    private let pills = InlineCodeLineRenderer()
-
-    override open func draw(line: CTLine, at index: Int, in context: CGContext) {
-        drawInlineCodeBackgrounds(of: line, at: index, in: context)
-        super.draw(line: line, at: index, in: context)
-    }
-
-    /// Fills the pill behind every inline code span on `line`, unless the
-    /// label's renderer draws them already.
-    open func drawInlineCodeBackgrounds(of line: CTLine, at index: Int, in context: CGContext) {
-        guard !(lineRenderer is InlineCodeLineRenderer) else { return }
-        pills.drawBackground(of: line, at: index, in: context, layout: self)
-    }
-}

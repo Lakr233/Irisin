@@ -132,7 +132,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Apple TV (Documentation/AppleTV.md): the launchpad, irisind and
+  # Apple TV (tvOS 16+ RootHide): the launchpad, irisind and
   # irisin-install for RootHide on tvOS 16, appletvos-arm64e. Still built
   # with Xcode 26: icli's tvos-iokit-stub.sh retargets the iPhoneOS SDK's
   # IOKit.tbd by its `arm64e-ios` target, and from Xcode 27 that stub also

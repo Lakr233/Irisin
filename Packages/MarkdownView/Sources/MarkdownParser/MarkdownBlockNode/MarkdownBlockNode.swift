@@ -13,28 +13,6 @@ public enum MarkdownBlockNode: Hashable, Sendable, Equatable, Codable {
     case thematicBreak
 }
 
-public extension MarkdownBlockNode {
-    var children: [MarkdownBlockNode] {
-        switch self {
-        case let .blockquote(children):
-            children
-        case let .bulletedList(_, items):
-            items.map(\.children).flatMap(\.self)
-        case let .numberedList(_, _, items):
-            items.map(\.children).flatMap(\.self)
-        case let .taskList(_, items):
-            items.map(\.children).flatMap(\.self)
-        default:
-            []
-        }
-    }
-
-    var isParagraph: Bool {
-        guard case .paragraph = self else { return false }
-        return true
-    }
-}
-
 public struct RawListItem: Hashable, Sendable, Equatable, Codable {
     public let children: [MarkdownBlockNode]
 

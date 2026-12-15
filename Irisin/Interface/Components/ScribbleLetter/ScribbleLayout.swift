@@ -65,8 +65,6 @@ nonisolated enum ScribbleTiming: Hashable, Sendable {
         }
 
         static let linear = Curve(x1: 0, y1: 0, x2: 1, y2: 1)
-        static let easeIn = Curve(x1: 0.42, y1: 0, x2: 1, y2: 1)
-        static let easeOut = Curve(x1: 0, y1: 0, x2: 0.58, y2: 1)
         static let easeInOut = Curve(x1: 0.42, y1: 0, x2: 0.58, y2: 1)
 
         func value(at x: Double) -> Double {
@@ -99,10 +97,7 @@ nonisolated enum ScribbleTiming: Hashable, Sendable {
             self.mass = mass
         }
 
-        static let gentle = Spring(stiffness: 100, damping: 20, mass: 1)
-        static let snappy = Spring(stiffness: 300, damping: 30, mass: 0.8)
         static let bouncy = Spring(stiffness: 200, damping: 12, mass: 1)
-        static let smooth = Spring(stiffness: 150, damping: 40, mass: 1.2)
 
         /// Position of a spring released at rest from 0 toward 1, `t` seconds in.
         func value(at t: Double) -> Double {

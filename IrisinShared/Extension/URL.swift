@@ -22,14 +22,6 @@ nonisolated extension URL {
             }
     }
 
-    /// `self` with `parameters` added to the query.
-    func appendingQueryParameters(_ parameters: [String: String]) -> URL {
-        guard var components = URLComponents(url: self, resolvingAgainstBaseURL: false) else { return self }
-        components.queryItems = (components.queryItems ?? [])
-            + parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
-        return components.url ?? self
-    }
-
     /// The query as a dictionary, nil when there is no query.
     var queryParameters: [String: String]? {
         guard let items = URLComponents(url: self, resolvingAgainstBaseURL: false)?.queryItems else { return nil }
