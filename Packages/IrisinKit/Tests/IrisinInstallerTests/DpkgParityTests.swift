@@ -39,9 +39,33 @@ struct DpkgParityTests {
         try Data(stanza.utf8).write(to: fixture.database.appendingPathComponent("status"))
         let database = try PackageDatabase(directory: fixture.database)
         try database.consolidate()
-        #expect(try fixture.text("Library/dpkg/status") == stanza)
+        #expect(try fixture.text("Library/dpkg/status") == stanza + "\n")
         // a field nothing spelled follows them, capitalised by word
         #expect(PackageDatabase.paragraph(["package": "x", "tag": "a", "sileodepiction": "b"], names: ["SileoDepiction"]) == "Package: x\nSileoDepiction: b\nTag: a\n")
+    }
+
+    /// dpkg's `writedb` ends `status` with a blank line (`\n\n`) so tools like
+    /// darwintools' `/usr/libexec/firmware` can append `Package: gsc.*` stanzas
+    /// without fusing them onto the final installed stanza.
+    @Test func consolidateEndsWithBlankLineForAppenders() throws {
+        let fixture = try NativeInstallFixture()
+        let initial = "Package: zsh\nStatus: install ok installed\nArchitecture: iphoneos-arm64e\nVersion: 5.9-2\nDescription: shell\n"
+        let statusURL = fixture.database.appendingPathComponent("status")
+        try Data(initial.utf8).write(to: statusURL)
+
+        let database = try PackageDatabase(directory: fixture.database)
+        try database.consolidate()
+
+        let written = try fixture.text("Library/dpkg/status")
+        #expect(written.hasSuffix("\n\n"))
+
+        // Simulate `/usr/libexec/firmware` appending a virtual package directly to `status`.
+        let appended = "Package: gsc.hidpi\nEssential: yes\nStatus: install ok installed\nPriority: required\nSection: System\nArchitecture: all\nVersion: 1\nDescription: virtual\n\n"
+        try Data((written + appended).utf8).write(to: statusURL)
+
+        let reloaded = try PackageDatabase(directory: fixture.database)
+        #expect(reloaded.records["zsh"]?["version"] == "5.9-2")
+        #expect(reloaded.records["gsc.hidpi"]?["version"] == "1")
     }
 
     // MARK: process_archive
@@ -608,7 +632,7 @@ struct DpkgParityTests {
         #expect(!status.contains("Md5sum"))
         #expect(!status.contains("Size:"))
         // an arbitrary field dpkg does not know follows the ones it does
-        #expect(status.hasSuffix("Description: Synthetic test package\nSha256: def\n"))
+        #expect(status.hasSuffix("Description: Synthetic test package\nSha256: def\n\n"))
     }
 
     @Test func conffilesFieldRoundTripsBothFlags() throws {
