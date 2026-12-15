@@ -29,7 +29,7 @@ let package = Package(
         // icli's own libarchive, named here for `IrisinPreparation`: the same
         // package, so the helper gains no second copy, and the app already
         // links it through AptRepository.
-        .package(url: "https://github.com/Lakr233/libarchive.xcframework.git", from: "1.0.1"),
+        .package(url: "https://github.com/Lakr233/libarchive.xcframework.git", from: "1.0.2"),
         // The external clients' library, for the test that holds its wire to
         // IrisinProtocol's. Nothing that ships links it from here.
         .package(path: "../IrisinExternalClient"),

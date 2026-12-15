@@ -1,40 +1,19 @@
-//
-//  TableSheetViewController.swift
-//  MarkdownView
-//
-
-import Litext
-import UIKit
-
 @MainActor
 enum TableSheetPresenter {
-    /// Presents every row of `tableView` in a full-height sheet over the
-    /// view controller showing it.
     static func present(_ tableView: TableView) {
-        guard let presenter = tableView.topPresentingViewController else { return }
-        let controller = TableSheetViewController(content: TableSheetContent(tableView))
-        let navigation = UINavigationController(rootViewController: controller)
-        navigation.modalPresentationStyle = .pageSheet
-        presenter.present(navigation, animated: true)
+        SheetPresenter.present(TableSheetViewController(content: TableSheetContent(tableView)), from: tableView, style: .pageSheet)
     }
 }
 
-/// Every row of a table in a collection view: one section per row, one
-/// item per column, the header pinned while the rows scroll under it.
-/// Tapping a header sorts by that column, and the rows slide into place.
-final class TableSheetViewController: UIViewController, UICollectionViewDelegate {
+final class TableSheetViewController: UIViewController, UICollectionViewDelegate, TextLabelViewDelegate {
     private typealias DataSource = UICollectionViewDiffableDataSource<Int, TableSheetItem>
     private typealias Snapshot = NSDiffableDataSourceSnapshot<Int, TableSheetItem>
 
     let model: TableSheetModel
-    private let content: TableSheetContent
-    private let layout: TableSheetLayout
+    private let content: TableSheetContent, layout: TableSheetLayout
     private(set) lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
-    private var dataSource: DataSource?
-    private(set) var sort: TableSort?
-    /// The body rows as shown, as source indices.
-    private(set) var order: [Int]
-    private var fittedViewport: CGSize = .zero
+    private var dataSource: DataSource?, fittedViewport: CGSize = .zero
+    private(set) var sort: TableSort?, order: [Int]
 
     init(content: TableSheetContent) {
         self.content = content
@@ -60,103 +39,60 @@ final class TableSheetViewController: UIViewController, UICollectionViewDelegate
         collectionView.frame = view.bounds
         collectionView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(collectionView)
-        configureDataSource()
-        navigationItem.rightBarButtonItem = .sheetMenu(content.menuActions(
-            from: { [weak self] in self?.view },
-            close: { [weak self] in self?.dismiss(animated: true) }
-        ))
+
+        let reg = UICollectionView.CellRegistration<TableSheetCell, TableSheetItem> { [weak self] cell, _, item in self?.configure(cell, for: item) }
+        dataSource = DataSource(collectionView: collectionView) { cv, ip, item in cv.dequeueConfiguredReusableCell(using: reg, for: ip, item: item) }
+        dataSource?.apply(snapshot(), animatingDifferences: false)
+        navigationItem.rightBarButtonItem = .sheetMenu(content.menuActions(from: { [weak self] in self?.view }, close: { [weak self] in self?.dismiss(animated: true) }))
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        fitColumnsIfNeeded()
-    }
-
-    // MARK: - Data
-
-    private func configureDataSource() {
-        let registration = UICollectionView.CellRegistration<TableSheetCell, TableSheetItem> {
-            [weak self] cell, _, item in
-            self?.configure(cell, for: item)
-        }
-        dataSource = DataSource(collectionView: collectionView) { collectionView, indexPath, item in
-            collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: item)
-        }
-        dataSource?.apply(snapshot(), animatingDifferences: false)
-    }
-
-    /// The header section, then one section per body row in `order`.
-    private func snapshot() -> Snapshot {
-        var snapshot = Snapshot()
-        let columns = 0 ..< model.columnCount
-        snapshot.appendSections([TableSheetItem.headerRow])
-        snapshot.appendItems(columns.map { TableSheetItem(row: TableSheetItem.headerRow, column: $0) })
-        for row in order {
-            snapshot.appendSections([row])
-            snapshot.appendItems(columns.map { TableSheetItem(row: row, column: $0) }, toSection: row)
-        }
-        return snapshot
-    }
-
-    private func configure(_ cell: TableSheetCell, for item: TableSheetItem) {
-        let isHeader = item.row == TableSheetItem.headerRow
-        let source = isHeader ? model.header[safe: item.column] : model.body[safe: item.row]?[safe: item.column]
-        guard let source else { return }
-        let padding = model.metrics.horizontalCellPadding
-        let edge = layout.edgeInset
-        cell.configure(.init(
-            text: source.text,
-            textHeight: source.textHeight,
-            maximumTextWidth: model.maximumTextWidth(isHeader: isHeader),
-            isHeader: isHeader,
-            sortSymbol: isHeader ? sortSymbol(for: item.column) : nil,
-            leadingInset: padding + (item.column == 0 ? edge : 0),
-            trailingInset: padding + (item.column == model.columnCount - 1 ? edge : 0),
-            theme: content.theme
-        ))
-        cell.label.delegate = isHeader ? nil : self
-    }
-
-    private func sortSymbol(for column: Int) -> String? {
-        guard let sort, sort.column == column else { return nil }
-        return sort.direction == .ascending ? TableSymbol.sortAscending : TableSymbol.sortDescending
-    }
-
-    // MARK: - Layout
-
-    /// Stretches the columns to the visible width, once per width: the
-    /// outer columns take the sheet's margins inside their backgrounds,
-    /// so the text lines up with the navigation bar's.
-    private func fitColumnsIfNeeded() {
         let insets = collectionView.adjustedContentInset
-        let viewport = CGSize(
-            width: collectionView.bounds.width - insets.left - insets.right,
-            height: collectionView.bounds.height
-        )
+        let viewport = CGSize(width: collectionView.bounds.width - insets.left - insets.right, height: collectionView.bounds.height)
         guard viewport.width > 0, viewport.width != fittedViewport.width else { return }
         fittedViewport = viewport
         let edge = max(0, systemMinimumLayoutMargins.leading - model.metrics.horizontalCellPadding)
         let edgeChanged = edge != layout.edgeInset
         layout.edgeInset = edge
         layout.geometry = geometry(viewportWidth: viewport.width)
-        if edgeChanged, var snapshot = dataSource?.snapshot() {
-            snapshot.reconfigureItems(snapshot.itemIdentifiers)
-            dataSource?.apply(snapshot, animatingDifferences: false)
+        if edgeChanged, var snap = dataSource?.snapshot() {
+            snap.reconfigureItems(snap.itemIdentifiers)
+            dataSource?.apply(snap, animatingDifferences: false)
         }
+    }
+
+    private func snapshot() -> Snapshot {
+        var snap = Snapshot()
+        let cols = 0 ..< model.columnCount
+        for row in [TableSheetItem.headerRow] + order {
+            snap.appendSections([row])
+            snap.appendItems(cols.map { TableSheetItem(row: row, column: $0) }, toSection: row)
+        }
+        return snap
+    }
+
+    private func configure(_ cell: TableSheetCell, for item: TableSheetItem) {
+        let isHeader = item.row == TableSheetItem.headerRow
+        guard let src = isHeader ? model.header[safe: item.column] : model.body[safe: item.row]?[safe: item.column] else { return }
+        let pad = model.metrics.horizontalCellPadding, edge = layout.edgeInset
+        let sym = isHeader && sort?.column == item.column ? (sort?.direction == .ascending ? TableSymbol.sortAscending : TableSymbol.sortDescending) : nil
+        cell.configure(.init(
+            text: src.text, textHeight: src.textHeight, maximumTextWidth: model.maximumTextWidth(isHeader: isHeader),
+            isHeader: isHeader, sortSymbol: sym,
+            leadingInset: pad + (item.column == 0 ? edge : 0),
+            trailingInset: pad + (item.column == model.columnCount - 1 ? edge : 0),
+            theme: content.theme
+        ))
+        cell.label.delegate = isHeader ? nil : self
     }
 
     private func geometry(viewportWidth: CGFloat) -> TableSheetGeometry {
         TableSheetGeometry(
-            columnWidths: TableSheetGeometry.columnWidths(
-                natural: model.naturalWidths,
-                viewportWidth: viewportWidth,
-                edgeInset: layout.edgeInset
-            ),
+            columnWidths: TableSheetGeometry.columnWidths(natural: model.naturalWidths, viewportWidth: viewportWidth, edgeInset: layout.edgeInset),
             rowHeights: model.rowHeights(in: order)
         )
     }
-
-    // MARK: - Sorting
 
     func collectionView(_: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {
         indexPath.section == 0
@@ -167,8 +103,6 @@ final class TableSheetViewController: UIViewController, UICollectionViewDelegate
         applySort(TableSort.next(afterTapping: indexPath.item, current: sort))
     }
 
-    /// Sorts by `newSort`, or back to source order for nil, moving each
-    /// row to its new place rather than reloading the table.
     func applySort(_ newSort: TableSort?, animated: Bool = true) {
         sort = newSort
         order = model.order(for: newSort)
@@ -176,12 +110,10 @@ final class TableSheetViewController: UIViewController, UICollectionViewDelegate
             UISelectionFeedbackGenerator().selectionChanged()
         }
         var next = snapshot()
-        // The header shows the new glyph; the rows only move.
         next.reconfigureItems(next.itemIdentifiers(inSection: TableSheetItem.headerRow))
-        let width = fittedViewport.width
         let apply = {
-            if width > 0 {
-                self.layout.geometry = self.geometry(viewportWidth: width)
+            if self.fittedViewport.width > 0 {
+                self.layout.geometry = self.geometry(viewportWidth: self.fittedViewport.width)
             }
             self.dataSource?.apply(next, animatingDifferences: animated)
         }
@@ -191,57 +123,27 @@ final class TableSheetViewController: UIViewController, UICollectionViewDelegate
             UIView.performWithoutAnimation(apply)
         }
     }
-}
 
-extension TableSheetViewController: TextLabelViewDelegate {
     func textLabelView(_: TextLabelView, didChangeSelection _: NSRange?) {}
-
     func textLabelView(_: TextLabelView, didDragSelectionAt _: CGPoint) {}
-
-    func textLabelView(
-        _ label: TextLabelView,
-        didTapHighlightRegion highlightRegion: TextLabel.HighlightRegion,
-        at location: CGPoint
-    ) {
-        let link = highlightRegion.attributes[NSAttributedString.Key.link]
-        let range = highlightRegion.stringRange
-        let point = label.convert(location, to: view)
-        if let url = link as? URL {
-            content.linkHandler?(.url(url), range, point)
-        } else if let string = link as? String {
-            content.linkHandler?(.string(string), range, point)
-        }
+    func textLabelView(_ label: TextLabelView, didTapHighlightRegion highlightRegion: TextLabel.HighlightRegion, at location: CGPoint) {
+        highlightRegion.dispatchLink(to: content.linkHandler, from: label, in: view, at: location)
     }
 }
 
-/// One cell of the full table: its source row, or the header, and column.
-struct TableSheetItem: Hashable {
-    static let headerRow = -1
+struct TableSheetItem: Hashable { static let headerRow = -1; let row: Int, column: Int }
 
-    let row: Int
-    let column: Int
-}
-
-// MARK: - Layout
-
-/// Places the cells from a ``TableSheetGeometry``, the header row pinned
-/// to the top of the viewport. Under the cells it lays the row stripes
-/// and the lines between rows, which belong to positions rather than to
-/// rows, so a sort slides the text and leaves the stripes in place.
 final class TableSheetLayout: UICollectionViewLayout {
-    static let stripeKind = "TableSheetStripe"
-    static let separatorKind = "TableSheetSeparator"
-
+    static let stripeKind = "TableSheetStripe", separatorKind = "TableSheetSeparator"
     var geometry: TableSheetGeometry = .empty {
         didSet {
-            guard geometry != oldValue else { return }
-            invalidateLayout()
+            if geometry != oldValue {
+                invalidateLayout()
+            }
         }
     }
 
-    /// Extra room before the first column and after the last.
     var edgeInset: CGFloat = 0
-
     private let table: MarkdownTheme.Table
 
     init(table: MarkdownTheme.Table) {
@@ -260,10 +162,8 @@ final class TableSheetLayout: UICollectionViewLayout {
         geometry.contentSize
     }
 
-    /// Where the header row sits: the top of the visible area.
     private var viewportTop: CGFloat {
-        guard let collectionView else { return 0 }
-        return collectionView.contentOffset.y + collectionView.adjustedContentInset.top
+        collectionView.map { $0.contentOffset.y + $0.adjustedContentInset.top } ?? 0
     }
 
     private var hairline: CGFloat {
@@ -272,108 +172,73 @@ final class TableSheetLayout: UICollectionViewLayout {
 
     override func layoutAttributesForElements(in rect: CGRect) -> [UICollectionViewLayoutAttributes]? {
         guard geometry.rowCount > 0 else { return [] }
-        let columns = geometry.columns(in: rect)
-        var attributes: [UICollectionViewLayoutAttributes] = []
+        let cols = geometry.columns(in: rect)
+        var attrs: [UICollectionViewLayoutAttributes] = []
         for row in geometry.bodyRows(in: rect) {
-            for column in columns {
-                attributes.append(cellAttributes(row: row, column: column))
+            for col in cols {
+                attrs.append(cellAttributes(row: row, column: col))
             }
             if row % 2 == 0 {
-                attributes.append(stripeAttributes(row: row))
+                attrs.append(decorationAttributes(kind: Self.stripeKind, row: row))
             }
-            attributes.append(separatorAttributes(row: row))
+            attrs.append(decorationAttributes(kind: Self.separatorKind, row: row))
         }
-        for column in columns {
-            attributes.append(cellAttributes(row: 0, column: column))
+        for col in cols {
+            attrs.append(cellAttributes(row: 0, column: col))
         }
-        return attributes
+        return attrs
     }
 
     override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
-        guard indexPath.section < geometry.rowCount, indexPath.item < geometry.columnCount else { return nil }
-        return cellAttributes(row: indexPath.section, column: indexPath.item)
+        indexPath.section < geometry.rowCount && indexPath.item < geometry.columnCount ? cellAttributes(row: indexPath.section, column: indexPath.item) : nil
     }
 
-    override func layoutAttributesForDecorationView(
-        ofKind kind: String,
-        at indexPath: IndexPath
-    ) -> UICollectionViewLayoutAttributes? {
-        guard indexPath.section > 0, indexPath.section < geometry.rowCount else { return nil }
-        return kind == Self.stripeKind
-            ? stripeAttributes(row: indexPath.section)
-            : separatorAttributes(row: indexPath.section)
+    override func layoutAttributesForDecorationView(ofKind kind: String, at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        indexPath.section > 0 && indexPath.section < geometry.rowCount ? decorationAttributes(kind: kind, row: indexPath.section) : nil
     }
 
-    /// Scrolling moves the pinned header, so every scroll asks again;
-    /// only the header's attributes change unless the size did.
     override func shouldInvalidateLayout(forBoundsChange _: CGRect) -> Bool {
         true
     }
 
-    override func invalidationContext(
-        forBoundsChange newBounds: CGRect
-    ) -> UICollectionViewLayoutInvalidationContext {
-        let context = super.invalidationContext(forBoundsChange: newBounds)
-        guard let collectionView, newBounds.size == collectionView.bounds.size else { return context }
-        context.invalidateItems(at: (0 ..< geometry.columnCount).map { IndexPath(item: $0, section: 0) })
-        return context
+    override func invalidationContext(forBoundsChange newBounds: CGRect) -> UICollectionViewLayoutInvalidationContext {
+        let ctx = super.invalidationContext(forBoundsChange: newBounds)
+        if let cv = collectionView, newBounds.size == cv.bounds.size {
+            ctx.invalidateItems(at: (0 ..< geometry.columnCount).map { IndexPath(item: $0, section: 0) })
+        }
+        return ctx
     }
 
     private func cellAttributes(row: Int, column: Int) -> UICollectionViewLayoutAttributes {
-        let attributes = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: column, section: row))
-        if row == 0 {
-            attributes.frame = geometry.headerFrame(column: column, viewportTop: viewportTop)
-            attributes.zIndex = 2
-        } else {
-            attributes.frame = geometry.frame(row: row, column: column)
-            attributes.zIndex = 1
-        }
-        return attributes
+        let attr = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: column, section: row))
+        attr.frame = row == 0 ? geometry.headerFrame(column: column, viewportTop: viewportTop) : geometry.frame(row: row, column: column)
+        attr.zIndex = row == 0 ? 2 : 1
+        return attr
     }
 
-    private func stripeAttributes(row: Int) -> UICollectionViewLayoutAttributes {
-        let attributes = TableSheetDecorationAttributes(
-            forDecorationViewOfKind: Self.stripeKind,
-            with: IndexPath(item: 0, section: row)
-        )
-        attributes.frame = geometry.rowFrame(row)
-        attributes.color = table.stripeCellBackgroundColor
-        attributes.zIndex = 0
-        return attributes
-    }
-
-    private func separatorAttributes(row: Int) -> UICollectionViewLayoutAttributes {
-        let attributes = TableSheetDecorationAttributes(
-            forDecorationViewOfKind: Self.separatorKind,
-            with: IndexPath(item: 0, section: row)
-        )
-        let frame = geometry.rowFrame(row)
-        attributes.frame = CGRect(x: frame.minX, y: frame.maxY - hairline, width: frame.width, height: hairline)
-        attributes.color = table.borderColor
-        attributes.zIndex = 0
-        return attributes
+    private func decorationAttributes(kind: String, row: Int) -> TableSheetDecorationAttributes {
+        let attr = TableSheetDecorationAttributes(forDecorationViewOfKind: kind, with: IndexPath(item: 0, section: row))
+        let r = geometry.rowFrame(row), isStripe = kind == Self.stripeKind
+        attr.frame = isStripe ? r : CGRect(x: r.minX, y: r.maxY - hairline, width: r.width, height: hairline)
+        attr.color = isStripe ? table.stripeCellBackgroundColor : table.borderColor
+        attr.zIndex = 0
+        return attr
     }
 }
 
-/// A decoration's attributes carry its colour from the theme.
 final class TableSheetDecorationAttributes: UICollectionViewLayoutAttributes {
-    /// Read by `isEqual(_:)`, which is not on the main actor; the layout
-    /// sets it once, before anything compares it.
-    nonisolated(unsafe) var color: UIColor = .clear
-
+    var color: UIColor = .clear
     override func copy(with zone: NSZone? = nil) -> Any {
-        let copy = super.copy(with: zone)
-        (copy as? TableSheetDecorationAttributes)?.color = color
-        return copy
+        let c = super.copy(with: zone)
+        (c as? TableSheetDecorationAttributes)?.color = color
+        return c
     }
 
     override func isEqual(_ object: Any?) -> Bool {
-        guard let other = object as? TableSheetDecorationAttributes, other.color == color else { return false }
-        return super.isEqual(object)
+        (object as? TableSheetDecorationAttributes)?.color == color && super.isEqual(object)
     }
 }
 
-/// A row stripe or the line under a row.
 final class TableSheetDecorationView: UICollectionReusableView {
     override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
         super.apply(layoutAttributes)
@@ -381,39 +246,24 @@ final class TableSheetDecorationView: UICollectionReusableView {
     }
 }
 
-// MARK: - Cell
-
-/// One cell's text, centred in its row; a header cell adds its sort
-/// glyph, an opaque background the rows scroll under, and the line below.
 final class TableSheetCell: UICollectionViewCell {
     struct Configuration {
-        let text: NSAttributedString
-        let textHeight: CGFloat
-        let maximumTextWidth: CGFloat
-        let isHeader: Bool
-        let sortSymbol: String?
-        let leadingInset: CGFloat
-        let trailingInset: CGFloat
-        let theme: MarkdownTheme
+        let text: NSAttributedString, textHeight: CGFloat, maximumTextWidth: CGFloat, isHeader: Bool
+        let sortSymbol: String?, leadingInset: CGFloat, trailingInset: CGFloat, theme: MarkdownTheme
     }
 
     let label = MarkdownTextLabelView()
-    private let glyphView = UIImageView()
-    private let headerBackground = UIView()
-    private let headerSeparator = UIView()
+    private let glyphView = UIImageView(), headerBackground = UIView(), headerSeparator = UIView()
     private var configuration: Configuration?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         headerBackground.isHidden = true
         headerSeparator.isHidden = true
-        contentView.addSubview(headerBackground)
         label.backgroundColor = .clear
-        contentView.addSubview(label)
         glyphView.contentMode = .center
         glyphView.tintColor = .secondaryLabel
-        contentView.addSubview(glyphView)
-        contentView.addSubview(headerSeparator)
+        [headerBackground, label, glyphView, headerSeparator].forEach { contentView.addSubview($0) }
     }
 
     @available(*, unavailable)
@@ -421,48 +271,36 @@ final class TableSheetCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(_ configuration: Configuration) {
-        self.configuration = configuration
-        let table = configuration.theme.table
-        if label.preferredMaxLayoutWidth != configuration.maximumTextWidth {
-            label.preferredMaxLayoutWidth = configuration.maximumTextWidth
+    func configure(_ config: Configuration) {
+        configuration = config
+        let table = config.theme.table
+        if label.preferredMaxLayoutWidth != config.maximumTextWidth {
+            label.preferredMaxLayoutWidth = config.maximumTextWidth
         }
-        if !label.attributedText.isEqual(to: configuration.text) {
-            label.attributedText = configuration.text
+        if !label.attributedText.isEqual(to: config.text) {
+            label.attributedText = config.text
         }
-        label.isSelectable = !configuration.isHeader
-        label.isUserInteractionEnabled = !configuration.isHeader
-        label.selectionBackgroundColor = configuration.theme.colors.selectionBackground
-        // Opaque, so rows scrolling under the pinned header stay hidden.
-        backgroundColor = configuration.isHeader ? .systemBackground : .clear
-        headerBackground.isHidden = !configuration.isHeader
+        label.isSelectable = !config.isHeader
+        label.isUserInteractionEnabled = !config.isHeader
+        label.selectionBackgroundColor = config.theme.colors.selectionBackground
+        backgroundColor = config.isHeader ? .systemBackground : .clear
+        headerBackground.isHidden = !config.isHeader
         headerBackground.backgroundColor = table.headerBackgroundColor
-        headerSeparator.isHidden = !configuration.isHeader
+        headerSeparator.isHidden = !config.isHeader
         headerSeparator.backgroundColor = table.borderColor
-        glyphView.image = configuration.sortSymbol.flatMap {
-            UIImage(
-                systemName: $0,
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: TableHeaderAccessory.glyphSize - 2, weight: .semibold)
-            )
+        glyphView.image = config.sortSymbol.flatMap {
+            UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: TableHeaderAccessory.glyphSize - 2, weight: .semibold))
         }
         setNeedsLayout()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let configuration else { return }
-        let bounds = contentView.bounds
-        let accessory = configuration.isHeader ? TableHeaderAccessory.width : 0
-        let minX = configuration.leadingInset
-        let maxX = max(minX, bounds.width - configuration.trailingInset)
-        label.frame = CGRect(
-            x: minX,
-            y: (bounds.height - configuration.textHeight) / 2,
-            width: max(0, maxX - minX - accessory),
-            height: configuration.textHeight
-        )
-        let glyph = TableHeaderAccessory.glyphSize
-        glyphView.frame = CGRect(x: maxX - glyph, y: bounds.midY - glyph / 2, width: glyph, height: glyph)
+        guard let config = configuration else { return }
+        let bounds = contentView.bounds, minX = config.leadingInset, maxX = max(minX, bounds.width - config.trailingInset)
+        let slot = TableHeaderSlot(columnFrame: CGRect(x: minX, y: 0, width: maxX - minX, height: bounds.height), horizontalPadding: 0, accessoryWidth: config.isHeader ? TableHeaderAccessory.width : 0)
+        label.frame = CGRect(x: slot.textFrame.minX, y: (bounds.height - config.textHeight) / 2, width: slot.textFrame.width, height: config.textHeight)
+        glyphView.frame = slot.glyphFrame
         headerBackground.frame = bounds
         let hairline = 1 / max(1, traitCollection.displayScale)
         headerSeparator.frame = CGRect(x: 0, y: bounds.height - hairline, width: bounds.width, height: hairline)

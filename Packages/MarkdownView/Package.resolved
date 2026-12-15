@@ -1,13 +1,13 @@
 {
-  "originHash" : "98ed004759a1ba78e6f89da196d4d97c098fdb7255f2f4c97512a739d102a1ed",
+  "originHash" : "4c4d173785c332346d7ff7d00434d8b04852c1dedb06319ec1e705225b348048",
   "pins" : [
     {
       "identity" : "displaylink",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Lakr233/DisplayLink.git",
       "state" : {
-        "revision" : "41bea2661e04bebcb1c4f15fc0b6197850100fdd",
-        "version" : "3.0.1"
+        "revision" : "dbe72cc026bed8996c3a0c01f1ad12720770afbd",
+        "version" : "3.0.2"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Lakr233/Litext",
       "state" : {
-        "revision" : "684b4a911be9d0b07ddd0303d22a72f6ae522a03",
-        "version" : "3.6.5"
+        "revision" : "859169f17344a4a8232e73d6809704c9cc655c7d",
+        "version" : "3.8.2"
       }
     },
     {
