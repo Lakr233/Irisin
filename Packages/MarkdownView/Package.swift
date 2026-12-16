@@ -2,7 +2,7 @@
 
 import PackageDescription
 
-/// MarkdownView, vendored from Lakr233/MarkdownView 4.9.3 for UIKit alone,
+/// MarkdownView, vendored from Lakr233/MarkdownView 4.9.4 for UIKit alone,
 /// without math, code highlighting, SwiftUI wrapper, or streaming view.
 /// README.md says what changed.
 let package = Package(
