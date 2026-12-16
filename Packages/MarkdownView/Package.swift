@@ -15,7 +15,7 @@ let package = Package(
         .library(name: "MarkdownParser", targets: ["MarkdownParser"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/Lakr233/Litext", from: "3.8.2"),
+        .package(url: "https://github.com/Lakr233/Litext", from: "3.8.3"),
         .package(url: "https://github.com/swiftlang/swift-cmark", from: "0.9.0"),
         .package(url: "https://github.com/nicklockwood/LRUCache", from: "1.3.0"),
     ],
