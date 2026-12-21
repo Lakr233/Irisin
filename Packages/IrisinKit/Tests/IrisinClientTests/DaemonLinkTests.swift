@@ -41,6 +41,7 @@ final class DaemonLinkTests: XCTestCase {
 
     func testDaemonInstallationLooksBesideApplications() throws {
         let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("irisin-link-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
         let bundle = root.appendingPathComponent("Applications/irisin.app")
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
         XCTAssertFalse(DaemonLink.daemonIsInstalled(besideBundleAt: bundle))
@@ -49,6 +50,99 @@ final class DaemonLinkTests: XCTestCase {
         try Data().write(to: daemon)
         XCTAssertTrue(DaemonLink.daemonIsInstalled(besideBundleAt: bundle))
         XCTAssertFalse(DaemonLink.daemonIsInstalled(besideBundleAt: URL(fileURLWithPath: "/tmp/Bundle/Application/x/irisin.app")))
+    }
+
+    func testDaemonInstallationContainerFallbackRequiresTrustedOwnerValidUUIDAndDaemon() throws {
+        let scratch = URL(fileURLWithPath: ProcessPath.canonical(NSTemporaryDirectory())!)
+            .appendingPathComponent("irisin-container-link-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+
+        let containers = scratch.appendingPathComponent("containers")
+        let fallbackRoot = scratch.appendingPathComponent("jb")
+        let uuid = "A1B2C3D4-E5F6-4789-ABCD-0123456789EF"
+        let bundle = containers.appendingPathComponent("\(uuid)/irisin.app")
+        let executable = bundle.appendingPathComponent("irisin")
+        let daemon = fallbackRoot.appendingPathComponent("usr/libexec/irisind")
+
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: daemon.deletingLastPathComponent(), withIntermediateDirectories: true)
+        XCTAssertEqual(chmod(bundle.path, 0o755), 0)
+        try Data("#!/bin/sh\n".utf8).write(to: executable)
+        XCTAssertEqual(chmod(executable.path, 0o755), 0)
+
+        // Daemon missing -> false.
+        XCTAssertFalse(DaemonLink.daemonIsInstalled(
+            besideBundleAt: bundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: getuid()
+        ))
+
+        // Create daemon binary -> valid root-owned container mirror returns true.
+        try Data().write(to: daemon)
+        XCTAssertTrue(DaemonLink.daemonIsInstalled(
+            besideBundleAt: bundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: getuid()
+        ))
+
+        // Wrong owner (e.g. TrollStore/mobile container when expecting root uid 0) -> false.
+        let otherOwner: uid_t = getuid() == 0 ? 501 : 0
+        XCTAssertFalse(DaemonLink.daemonIsInstalled(
+            besideBundleAt: bundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: otherOwner
+        ))
+
+        // Group-writable or world-writable executable -> false.
+        XCTAssertEqual(chmod(executable.path, 0o775), 0)
+        XCTAssertFalse(DaemonLink.daemonIsInstalled(
+            besideBundleAt: bundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: getuid()
+        ))
+        XCTAssertEqual(chmod(executable.path, 0o757), 0)
+        XCTAssertFalse(DaemonLink.daemonIsInstalled(
+            besideBundleAt: bundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: getuid()
+        ))
+        XCTAssertEqual(chmod(executable.path, 0o755), 0)
+
+        // Group-writable bundle directory -> false.
+        XCTAssertEqual(chmod(bundle.path, 0o775), 0)
+        XCTAssertFalse(DaemonLink.daemonIsInstalled(
+            besideBundleAt: bundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: getuid()
+        ))
+        XCTAssertEqual(chmod(bundle.path, 0o755), 0)
+
+        // Invalid UUID directory -> false.
+        let badUUIDBundle = containers.appendingPathComponent("not-a-uuid/irisin.app")
+        try FileManager.default.createDirectory(at: badUUIDBundle, withIntermediateDirectories: true)
+        try Data("#!/bin/sh\n".utf8).write(to: badUUIDBundle.appendingPathComponent("irisin"))
+        XCTAssertEqual(chmod(badUUIDBundle.appendingPathComponent("irisin").path, 0o755), 0)
+        XCTAssertFalse(DaemonLink.daemonIsInstalled(
+            besideBundleAt: badUUIDBundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: getuid()
+        ))
+
+        // Path traversal -> false.
+        let traversalBundle = URL(fileURLWithPath: containers.path + "/not-a-uuid/../\(uuid)/irisin.app")
+        XCTAssertFalse(DaemonLink.daemonIsInstalled(
+            besideBundleAt: traversalBundle,
+            containerAppsRoot: containers.path,
+            fallbackInstallRoot: fallbackRoot.path,
+            trustedOwner: getuid()
+        ))
     }
 
     /// Events arrive framed; a bare line, which no helper of this protocol

@@ -86,16 +86,52 @@ public final class DaemonLink: @unchecked Sendable {
     /// wrapper and only the `.deb` carries the daemon. The package installs the
     /// app at `<prefix>/Applications/irisin.app` and the daemon at
     /// `<prefix>/usr/libexec/irisind` on every bootstrap.
+    ///
+    /// When the app bundle is mirrored verbatim as root into a container under
+    /// `/private/var/containers/Bundle/Application/<UUID>/irisin.app`, the
+    /// daemon still lives under the rootless prefix; fallback admits only a
+    /// root-owned container bundle whose executable is non-group/world-writable
+    /// and whose daemon binary exists there.
     public static func daemonIsInstalled(besideBundleAt bundle: URL) -> Bool {
+        daemonIsInstalled(
+            besideBundleAt: bundle,
+            containerAppsRoot: ContainerBundleMirror.defaultContainerAppsRoot,
+            fallbackInstallRoot: BootstrapSupport.rootlessPrefix,
+            trustedOwner: 0
+        )
+    }
+
+    static func daemonIsInstalled(
+        besideBundleAt bundle: URL,
+        containerAppsRoot: String,
+        fallbackInstallRoot: String,
+        trustedOwner: uid_t
+    ) -> Bool {
         let applications = bundle.deletingLastPathComponent()
-        guard applications.lastPathComponent == "Applications" else { return false }
-        let daemon = applications
-            .deletingLastPathComponent()
-            .appendingPathComponent(String(IrisinWire.daemonPath.dropFirst()))
-        guard access(daemon.path, F_OK) != 0 else { return true }
-        // Only "it is not there" answers false. "I could not look" must not
-        // demote a device that has a daemon.
-        return errno != ENOENT && errno != ENOTDIR
+        if applications.lastPathComponent == "Applications" {
+            let daemon = applications
+                .deletingLastPathComponent()
+                .appendingPathComponent(String(IrisinWire.daemonPath.dropFirst()))
+            guard access(daemon.path, F_OK) != 0 else { return true }
+            // Only "it is not there" answers false. "I could not look" must not
+            // demote a device that has a daemon.
+            return errno != ENOENT && errno != ENOTDIR
+        }
+
+        guard let matched = ContainerBundleMirror.matchingContainerBundle(
+            bundle.path,
+            clientPaths: IrisinWire.clientPaths,
+            containerAppsRoot: containerAppsRoot
+        ) else {
+            return false
+        }
+        guard ContainerBundleMirror.isTrustedDirectory(matched.bundlePath, trustedOwner: trustedOwner),
+              ContainerBundleMirror.isTrustedExecutable(matched.executablePath, trustedOwner: trustedOwner)
+        else {
+            return false
+        }
+        let daemonPath = fallbackInstallRoot + IrisinWire.daemonPath
+        return access(daemonPath, F_OK) == 0
     }
 
     // MARK: - Choosing a backend

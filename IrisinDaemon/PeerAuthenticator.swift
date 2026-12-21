@@ -36,10 +36,21 @@ struct PeerAuthenticator {
     }
 
     private let clientPaths: [String]
+    private let containerMirror: ContainerBundleMirror
     private let admission: ExecutableAdmission
 
-    init(installRoot: String) {
+    init(
+        installRoot: String,
+        containerAppsRoot: String = ContainerBundleMirror.defaultContainerAppsRoot,
+        trustedOwner: uid_t = 0
+    ) {
         clientPaths = IrisinWire.clientPaths.compactMap { ProcessPath.canonical(installRoot + $0) }
+        containerMirror = ContainerBundleMirror(
+            installRoot: installRoot,
+            clientPaths: IrisinWire.clientPaths,
+            containerAppsRoot: containerAppsRoot,
+            trustedOwner: trustedOwner
+        )
         admission = ExecutableAdmission(installRoot: installRoot, trustsSystemVolume: true)
     }
 
@@ -66,6 +77,9 @@ struct PeerAuthenticator {
             return nil
         }
         if clientPaths.contains(clientPath), isTrustedExecutable(clientPath) {
+            return Peer(pid: pid, executable: clientPath)
+        }
+        if containerMirror.verify(clientPath: clientPath) {
             return Peer(pid: pid, executable: clientPath)
         }
         switch admission.admit(clientPath) {

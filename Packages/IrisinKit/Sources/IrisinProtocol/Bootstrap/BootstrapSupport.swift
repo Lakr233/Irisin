@@ -5,6 +5,9 @@
 /// before it reads its job. A bootstrap this system does not serve gets no
 /// daemon and a helper that answers `helperMisplaced`.
 public enum BootstrapSupport {
+    /// The fixed prefix used by rootless bootstraps.
+    public static let rootlessPrefix = "/var/jb"
+
     /// The system a build is for.
     public enum System: Sendable {
         case iOS
