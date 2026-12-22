@@ -51,12 +51,15 @@ struct LaunchDaemon {
         sendSignal: (pid_t, Int32) -> Int32 = Darwin.kill,
         sleep: (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)
     ) {
-        let running = runningPIDs()
-        guard !running.isEmpty else { return }
-        for pid in running {
-            _ = sendSignal(pid, SIGKILL)
-        }
-        for _ in 0 ..< 200 where !runningPIDs().isEmpty {
+        var killed: Set<pid_t> = []
+        for _ in 0 ..< 200 {
+            let running = runningPIDs()
+            guard !running.isEmpty else { return }
+            // The job is still loaded: a client that reconnects has launchd
+            // start another daemon under a new pid.
+            for pid in running where killed.insert(pid).inserted {
+                _ = sendSignal(pid, SIGKILL)
+            }
             sleep(0.01)
         }
     }
