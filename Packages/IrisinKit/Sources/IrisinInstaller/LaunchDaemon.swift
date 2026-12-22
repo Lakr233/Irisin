@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import IrisinProtocol
 #if canImport(IcliKit) && !targetEnvironment(simulator)
@@ -8,6 +9,7 @@ import IrisinProtocol
 /// derived by `InstallerRunner`; neither the app nor a package supplies it.
 struct LaunchDaemon {
     private static let label = "wiki.qaq.irisind"
+    static let daemonProcessName = "irisind"
 
     enum Request: Equatable {
         case bootstrap(plist: String, executable: String)
@@ -37,6 +39,28 @@ struct LaunchDaemon {
         try updated.write(to: url, options: .atomic)
     }
 
+    /// Stops any surviving `irisind` before asking launchd to boot out the
+    /// service. On environments where `EVFILT_VNODE` does not wake
+    /// `ExecutableWatch` and launchd's bootout termination fails with
+    /// `ENOTSUP` (such as iDroid), a running `irisind` leaves the service
+    /// languishing and blocks unload indefinitely. `SIGKILL` at once, as
+    /// launchd itself does here: the daemon keeps no state, and a `SIGTERM`
+    /// does not end it before its idle exit, so asking first only waits.
+    static func stopRunningDaemon(
+        runningPIDs: () -> [pid_t] = { ProcessTable.processIdentifiers(named: daemonProcessName) },
+        sendSignal: (pid_t, Int32) -> Int32 = Darwin.kill,
+        sleep: (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)
+    ) {
+        let running = runningPIDs()
+        guard !running.isEmpty else { return }
+        for pid in running {
+            _ = sendSignal(pid, SIGKILL)
+        }
+        for _ in 0 ..< 200 where !runningPIDs().isEmpty {
+            sleep(0.01)
+        }
+    }
+
     #if targetEnvironment(simulator)
         static func live(emit: @escaping (InstallerEvent) -> Void) -> (Request) throws -> Void {
             { request in
@@ -50,13 +74,16 @@ struct LaunchDaemon {
                 switch request {
                 case let .bootstrap(plist, executable):
                     // A package upgrade replaces both the plist and daemon.
-                    // Boot out the old instance, load the new file, then start
-                    // it now instead of waiting for the first Mach lookup.
+                    // Stop any surviving daemon, boot out the old instance,
+                    // load the new file, then start it now instead of waiting
+                    // for the first Mach lookup.
+                    stopRunningDaemon()
                     _ = try loadServices([plist], load: false, override: false)
                     try preparePlist(at: plist, executable: executable)
                     _ = try loadServices([plist], load: true, override: false)
                     _ = try startService(Self.label)
                 case let .bootout(plist):
+                    stopRunningDaemon()
                     _ = try loadServices([plist], load: false, override: false)
                 }
             }

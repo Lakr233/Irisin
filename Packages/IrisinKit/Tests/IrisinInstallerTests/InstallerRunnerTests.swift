@@ -223,6 +223,53 @@ final class InstallerRunnerTests: XCTestCase {
         XCTAssertEqual(result["__Patched"] as? Bool, true)
     }
 
+    func testStopRunningDaemonIsNoOpWhenNotRunning() {
+        var signalled: [(pid_t, Int32)] = []
+        var sleeps = 0
+        LaunchDaemon.stopRunningDaemon(
+            runningPIDs: { [] },
+            sendSignal: { pid, sig in
+                signalled.append((pid, sig))
+                return 0
+            },
+            sleep: { _ in sleeps += 1 }
+        )
+        XCTAssertTrue(signalled.isEmpty)
+        XCTAssertEqual(sleeps, 0)
+    }
+
+    func testStopRunningDaemonKillsAtOnceAndReturnsWhenDaemonIsGone() {
+        var alive: [pid_t] = [4242]
+        var signalled: [(pid_t, Int32)] = []
+        var sleeps = 0
+        LaunchDaemon.stopRunningDaemon(
+            runningPIDs: { alive },
+            sendSignal: { pid, sig in
+                signalled.append((pid, sig))
+                return 0
+            },
+            sleep: { _ in
+                sleeps += 1
+                if sleeps == 2 {
+                    alive.removeAll()
+                }
+            }
+        )
+        XCTAssertEqual(signalled.map(\.0), [4242])
+        XCTAssertEqual(signalled.map(\.1), [SIGKILL])
+        XCTAssertEqual(sleeps, 2)
+    }
+
+    func testStopRunningDaemonGivesUpOnAProcessThatStays() {
+        var sleeps = 0
+        LaunchDaemon.stopRunningDaemon(
+            runningPIDs: { [4242] },
+            sendSignal: { _, _ in 0 },
+            sleep: { _ in sleeps += 1 }
+        )
+        XCTAssertEqual(sleeps, 200)
+    }
+
     func testMalformedJobIsRefused() throws {
         let root = try Scratch.installRoot()
         var events: [InstallerEvent] = []
