@@ -42,10 +42,21 @@ if gh release view "$tag" --repo "$repository" >/dev/null 2>&1; then
     exit 65
 fi
 commit="$(gh run view "$run" --repo "$repository" --json headSha --jq .headSha)"
-gh release create "$tag" "$archive" --repo "$repository" --target "$commit" \
+# GitHub lists releases by the date of their commit, and Get Test Update takes
+# the first (TestUpdate.swift). Tagged on the last version's commit, this one
+# never is, and an installed Irisin is not offered a release with no package.
+latest="$(gh api "repos/$repository/releases/latest" --jq .tag_name)"
+target="$(gh api "repos/$repository/commits/$latest" --jq .sha)"
+gh release create "$tag" "$archive" --repo "$repository" --target "$target" \
     --prerelease --latest=false --title "IrisinKit $version (file for Package.swift)" \
-    --notes "The file the \`Package.swift\` of v$version names. See Documentation/IrisinKit.md."
+    --notes "The file the \`Package.swift\` of v$version names, built from $commit. See Documentation/IrisinKit.md."
 
 checksum="$(shasum -a 256 "$archive" | awk '{ print $1 }')"
 "$root/Scripts/write-package-manifest.py" "$version" "$checksum"
 echo "Package.swift names $tag, $checksum"
+
+newest="$(gh api "repos/$repository/releases?per_page=1" --jq '.[0].tag_name')"
+if [[ "$newest" == "$tag" ]]; then
+    echo "error: $tag is listed before $latest, so Get Test Update finds no package" >&2
+    exit 65
+fi
