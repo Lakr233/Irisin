@@ -27,9 +27,11 @@ public final class InstallerRunner {
     public var repackDescriptor = InstallerJob.repackDescriptor
     private let registrar: ApplicationRegistrar
     private let daemonManager: LaunchDaemon
-    /// `ProcessTable.signal`, except in the harness: a Mac running a
+    /// `SystemAccess.signalProcesses`, except in the harness: a Mac running a
     /// simulator has a backboardd of its own that a test must not touch.
     private let signalProcesses: (String, Int32) -> Int
+    /// `SystemAccess.isContained`: files and the database, and nothing else.
+    private let isContained: Bool
     /// What the scripts read as `IRISIN_INSTALLER_*`.
     let identity: InstallerIdentity
     /// Irisin's own bundles, by kernel path, that the transaction took
@@ -41,26 +43,23 @@ public final class InstallerRunner {
         installRoot: String,
         layout: BootstrapLayout? = nil,
         identity: InstallerIdentity = .current,
+        system: SystemAccess = .unavailable,
         emit: @escaping (InstallerEvent) -> Void
     ) {
-        #if targetEnvironment(simulator)
-            // The simulator shares the Mac's process table: a real signal
-            // would reach the host's sharingd and every booted simulator's
-            // SpringBoard. One process is counted and none is touched.
-            self.init(installRoot: installRoot, layout: layout, identity: identity, emit: emit) { _, _ in 1 }
-        #else
-            self.init(
-                installRoot: installRoot,
-                layout: layout,
-                identity: identity,
-                emit: emit,
-                signalProcesses: ProcessTable.signal
-            )
-        #endif
+        self.init(
+            installRoot: installRoot,
+            layout: layout,
+            identity: identity,
+            emit: emit,
+            registrar: system.registrar(emit),
+            daemonManager: system.daemonManager(emit),
+            isContained: system.isContained,
+            signalProcesses: system.signalProcesses
+        )
     }
 
-    /// `registrar` is `ApplicationRegistrar.live`, except in the harness: a
-    /// Mac has no LaunchServices of the kind icli talks to.
+    /// The harness hands `registrar` and `daemonManager` of its own: a Mac
+    /// has no LaunchServices of the kind icli talks to.
     init(
         installRoot: String,
         layout: BootstrapLayout?,
@@ -68,6 +67,7 @@ public final class InstallerRunner {
         emit: @escaping (InstallerEvent) -> Void,
         registrar: ((ApplicationRegistrar.Request) throws -> [String: Any])? = nil,
         daemonManager: ((LaunchDaemon.Request) throws -> Void)? = nil,
+        isContained: Bool = false,
         signalProcesses: @escaping (String, Int32) -> Int
     ) {
         self.installRoot = installRoot
@@ -75,8 +75,9 @@ public final class InstallerRunner {
         self.emit = emit
         self.identity = identity
         self.signalProcesses = signalProcesses
-        self.registrar = ApplicationRegistrar(perform: registrar ?? ApplicationRegistrar.live(emit: emit))
-        self.daemonManager = LaunchDaemon(perform: daemonManager ?? LaunchDaemon.live(emit: emit))
+        self.isContained = isContained
+        self.registrar = ApplicationRegistrar(perform: registrar ?? SystemAccess.unavailable.registrar(emit))
+        self.daemonManager = LaunchDaemon(perform: daemonManager ?? SystemAccess.unavailable.daemonManager(emit))
     }
 
     /// The whole job, to completion. Returns the status the transcript ends
@@ -86,6 +87,10 @@ public final class InstallerRunner {
         do {
             try job.validate()
         } catch {
+            emit(.failure(.invalidJob))
+            return 64
+        }
+        if isContained, !job.staysInInstallRoot {
             emit(.failure(.invalidJob))
             return 64
         }
@@ -150,10 +155,16 @@ public final class InstallerRunner {
         emit(.notice("Install root \(installRoot.isEmpty ? "/" : installRoot)"))
         emit(.notice("Applications directory \(applicationsDirectory)"))
 
+        if isContained {
+            // packages list these and do not make them; a user may have
+            // cleared them out since the app started
+            try? ContainedRoot.makeDirectories(layout)
+        }
         let installer = PackageInstaller(
             installRoot: installRoot,
             layout: layout,
             installerEnvironment: identity.environment(client: client, transaction: clientTransaction),
+            runsScripts: !isContained,
             emit: emit
         )
         // Irisin's own files replaced the daemon, which leaves when its
@@ -175,6 +186,13 @@ public final class InstallerRunner {
             return 1
         }
 
+        if isContained {
+            if !transaction.dryRun {
+                reportUnactivated(transaction.install.map(\.identity))
+            }
+            return 0
+        }
+
         // The package database has committed. Do not invite a retry of that
         // transaction merely because LaunchServices or husk cleanup failed.
         if !transaction.dryRun,
@@ -190,24 +208,48 @@ public final class InstallerRunner {
         return 0
     }
 
+    /// Contained, a package's apps and launch daemons are files like any
+    /// other: placed, and never registered or loaded. Said once per item.
+    private func reportUnactivated(_ identities: [String]) {
+        for bundle in installedApplications(of: identities).sorted() {
+            emit(.warning(.applicationNotRegistered(bundle: bundle)))
+        }
+        let daemons = layout.bootstrapPath("/Library/LaunchDaemons/")
+        let plists = installedPaths(of: identities) { path in
+            path.hasSuffix(".plist") && path.utf8.starts(with: daemons.utf8)
+        }
+        for plist in plists.sorted() {
+            emit(.warning(.launchDaemonNotLoaded(plist: plist)))
+        }
+    }
+
     /// The `.app` bundles a set of freshly installed packages put under the
     /// applications directory, in the bootstrap's own spelling, read from the
     /// compatible `.list` files. dpkg and the helper name them in lowercase;
     /// a list some other tool wrote in mixed case is still found.
     private func installedApplications(of identities: [String]) -> Set<String> {
+        let applicationsPrefix = layout.bootstrapPath("/Applications/")
+        return installedPaths(of: identities) { isApplication($0, under: applicationsPrefix) }
+    }
+
+    private func installedPaths(of identities: [String], where matches: (String) -> Bool) -> Set<String> {
         let infoDirectory = layout.resolve(layout.bootstrapPath("/Library/dpkg/info"))
         var lists = [String: String]()
         for entry in directoryEntries(infoDirectory) where entry.hasSuffix(".list") {
             lists[entry.lowercased()] = entry
         }
-        var applications = Set<String>()
+        var paths = Set<String>()
         for identity in identities {
             guard let file = lists[(identity + ".list").lowercased()],
                   let contents = try? String(contentsOfFile: infoDirectory + "/" + file, encoding: .utf8)
             else { continue }
-            applications.formUnion(self.applications(inList: contents))
+            paths.formUnion(self.paths(inList: contents, where: matches))
         }
-        return applications
+        return paths
+    }
+
+    private func paths(inList contents: String, where matches: (String) -> Bool) -> Set<String> {
+        Set(contents.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter(matches))
     }
 
     /// The bundles directly under Applications that a `.list` names. A tweak
@@ -215,14 +257,12 @@ public final class InstallerRunner {
     /// under Applications is something to register.
     private func applications(inList contents: String) -> Set<String> {
         let applicationsPrefix = layout.bootstrapPath("/Applications/")
-        var applications = Set<String>()
-        for line in contents.split(separator: "\n") {
-            let path = line.trimmingCharacters(in: .whitespaces)
-            guard path.hasSuffix(".app"), path.utf8.starts(with: applicationsPrefix.utf8),
-                  !path.utf8.dropFirst(applicationsPrefix.utf8.count).contains(0x2F) else { continue }
-            applications.insert(path)
-        }
-        return applications
+        return paths(inList: contents) { isApplication($0, under: applicationsPrefix) }
+    }
+
+    private func isApplication(_ path: String, under prefix: String) -> Bool {
+        path.hasSuffix(".app") && path.utf8.starts(with: prefix.utf8)
+            && !path.utf8.dropFirst(prefix.utf8.count).contains(0x2F)
     }
 
     /// Irisin's own app bundles, as kernel paths: those in the installed

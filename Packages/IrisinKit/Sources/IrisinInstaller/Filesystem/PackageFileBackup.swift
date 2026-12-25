@@ -11,6 +11,16 @@ struct PackageFileBackup: Codable {
     let saved: URL?
     var installed: String?
     var removed = false
+
+    /// The same change with both of its paths respelled.
+    func moved(_ respell: (URL) -> URL) -> PackageFileBackup {
+        PackageFileBackup(
+            destination: respell(destination),
+            saved: saved.map(respell),
+            installed: installed,
+            removed: removed
+        )
+    }
 }
 
 /// A journal line: one backup and where it belongs in the list, so that a

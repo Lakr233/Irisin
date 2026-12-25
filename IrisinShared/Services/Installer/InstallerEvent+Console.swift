@@ -65,6 +65,12 @@ extension InstallerEvent.Problem {
             String(localized: "The \(script) script of \(identity) failed with exit status \(Int(status)).")
         case let .scriptFailureIgnored(identity, script, _):
             String(localized: "The \(script) script of \(identity) failed, but installation continued.")
+        case let .scriptSkipped(identity, script):
+            String(localized: "The \(script) script of \(identity) was skipped. Some features may not work.")
+        case let .applicationNotRegistered(bundle):
+            String(localized: "The app at \(bundle) was installed, but it cannot be added to the home screen.")
+        case let .launchDaemonNotLoaded(plist):
+            String(localized: "The background service at \(plist) was installed, but it cannot be started.")
         case .homeScreenNeedsAttention:
             String(localized: "Packages were changed, but the home screen was not updated. Choose Rebuild Icons to try again.")
         case let .registrationFailed(bundle, detail):

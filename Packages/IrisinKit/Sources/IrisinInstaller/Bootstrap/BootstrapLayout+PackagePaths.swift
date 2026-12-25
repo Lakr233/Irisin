@@ -20,7 +20,14 @@ extension BootstrapLayout {
     /// The text is read in bytes, as the kernel reads it: a combining mark
     /// after a `/` is one character with it, and the link would not be
     /// absolute to `String`.
-    func linkText(_ target: String) -> String {
+    ///
+    /// Contained, an absolute target becomes the way there from `path`, the
+    /// link's own as it lies under the root: the root may move. Nothing else
+    /// asks for `path`.
+    func linkText(_ target: String, at path: @autoclosure () -> String) -> String {
+        if case .contained = kind, target.utf8.first == 0x2F {
+            return Self.relativePath(to: target, from: path())
+        }
         guard case let .roothide(jbroot) = kind, target.utf8.first == 0x2F else { return target }
         if target == "/rootfs" {
             return "/"
@@ -29,6 +36,19 @@ extension BootstrapLayout {
             return String(decoding: target.utf8.dropFirst("/rootfs".utf8.count), as: UTF8.self)
         }
         return jbroot + target
+    }
+
+    /// `target` from the directory `path` is in, both absolute. Split at
+    /// every `/` byte, as the kernel splits.
+    static func relativePath(to target: String, from path: String) -> String {
+        func components(_ path: String) -> [String] {
+            path.utf8.split(separator: 0x2F).map { String(decoding: $0, as: UTF8.self) }
+        }
+        let destination = components(target)
+        let directory = components(path).dropLast()
+        let shared = zip(destination, directory).prefix { $0 == $1 }.count
+        let way = Array(repeating: "..", count: directory.count - shared) + destination.dropFirst(shared)
+        return way.isEmpty ? "." : way.joined(separator: "/")
     }
 
     /// The text an archive spells a link with, from what `linkText` left on

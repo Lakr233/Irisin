@@ -59,6 +59,13 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
         /// continue. `detail` is for the log and support report; the app's
         /// headline says only that the installation continued.
         case scriptFailureIgnored(identity: String, script: String, detail: String)
+        /// Scripts are not run where the installer works inside another
+        /// app's sandbox; the package was installed without this one.
+        case scriptSkipped(identity: String, script: String)
+        /// Placed there like any other file, and not on the home screen.
+        case applicationNotRegistered(bundle: String)
+        /// Placed there like any other file, and not running.
+        case launchDaemonNotLoaded(plist: String)
         /// The package database committed, but LaunchServices or husk
         /// cleanup did not finish; a rebuild retries it.
         case homeScreenNeedsAttention
@@ -103,6 +110,12 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
                 "Installation stopped at \(identity) (\(step.rawValue)): \(identity).\(script) exited with status \(status)"
             case let .scriptFailureIgnored(identity, script, detail):
                 "Installation continued after \(identity).\(script) failed: \(detail)"
+            case let .scriptSkipped(identity, script):
+                "Skipped \(identity).\(script): scripts are not run here."
+            case let .applicationNotRegistered(bundle):
+                "App \(bundle) was installed but not registered."
+            case let .launchDaemonNotLoaded(plist):
+                "Launch daemon \(plist) was installed but not loaded."
             case .homeScreenNeedsAttention:
                 "Package changes completed, but the home screen needs attention. Rebuild icons to retry."
             case let .registrationFailed(bundle, detail):

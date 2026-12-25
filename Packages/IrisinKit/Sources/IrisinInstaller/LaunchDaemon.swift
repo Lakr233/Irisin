@@ -1,17 +1,14 @@
 import Darwin
 import Foundation
 import IrisinProtocol
-#if canImport(IcliKit) && !targetEnvironment(simulator)
-    import IcliKit
-#endif
 
 /// The two launchd changes Irisin's own package may make. The plist path is
 /// derived by `InstallerRunner`; neither the app nor a package supplies it.
-struct LaunchDaemon {
-    private static let label = "wiki.qaq.irisind"
-    static let daemonProcessName = "irisind"
+package struct LaunchDaemon {
+    package static let label = "wiki.qaq.irisind"
+    package static let daemonProcessName = "irisind"
 
-    enum Request: Equatable {
+    package enum Request: Equatable {
         case bootstrap(plist: String, executable: String)
         case bootout(plist: String)
     }
@@ -27,7 +24,7 @@ struct LaunchDaemon {
     /// put on, one without the mark only gets the new root in front. A kernel
     /// path written without the mark comes out as new root + old root and the
     /// daemon never starts again. launchd itself ignores the key.
-    static func preparePlist(at path: String, executable: String) throws {
+    package static func preparePlist(at path: String, executable: String) throws {
         let url = URL(fileURLWithPath: path)
         let data = try Data(contentsOf: url)
         guard var plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
@@ -46,7 +43,7 @@ struct LaunchDaemon {
     /// languishing and blocks unload indefinitely. `SIGKILL` at once, as
     /// launchd itself does here: the daemon keeps no state, and a `SIGTERM`
     /// does not end it before its idle exit, so asking first only waits.
-    static func stopRunningDaemon(
+    package static func stopRunningDaemon(
         runningPIDs: () -> [pid_t] = { ProcessTable.processIdentifiers(named: daemonProcessName) },
         sendSignal: (pid_t, Int32) -> Int32 = Darwin.kill,
         sleep: (TimeInterval) -> Void = Thread.sleep(forTimeInterval:)
@@ -63,38 +60,4 @@ struct LaunchDaemon {
             sleep(0.01)
         }
     }
-
-    #if targetEnvironment(simulator)
-        static func live(emit: @escaping (InstallerEvent) -> Void) -> (Request) throws -> Void {
-            { request in
-                emit(.notice("Simulator: \(request) was not carried out"))
-            }
-        }
-
-    #elseif canImport(IcliKit)
-        static func live(emit _: @escaping (InstallerEvent) -> Void) -> (Request) throws -> Void {
-            { request in
-                switch request {
-                case let .bootstrap(plist, executable):
-                    // A package upgrade replaces both the plist and daemon.
-                    // Stop any surviving daemon, boot out the old instance,
-                    // load the new file, then start it now instead of waiting
-                    // for the first Mach lookup.
-                    stopRunningDaemon()
-                    _ = try loadServices([plist], load: false, override: false)
-                    try preparePlist(at: plist, executable: executable)
-                    _ = try loadServices([plist], load: true, override: false)
-                    _ = try startService(Self.label)
-                case let .bootout(plist):
-                    stopRunningDaemon()
-                    _ = try loadServices([plist], load: false, override: false)
-                }
-            }
-        }
-
-    #else
-        static func live(emit _: @escaping (InstallerEvent) -> Void) -> (Request) throws -> Void {
-            { _ in throw CocoaError(.featureUnsupported) }
-        }
-    #endif
 }

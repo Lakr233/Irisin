@@ -38,6 +38,7 @@
 		CA800000000000000000004C /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = CA800000000000000000004D /* ArgumentParser */; };
 		CA3000000000000000000040 /* IrisinProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = CA3000000000000000000041 /* IrisinProtocol */; };
 		CA3000000000000000000042 /* IrisinInstaller in Frameworks */ = {isa = PBXBuildFile; productRef = CA3000000000000000000043 /* IrisinInstaller */; };
+		CA3000000000000000000044 /* IrisinSystem in Frameworks */ = {isa = PBXBuildFile; productRef = CA3000000000000000000045 /* IrisinSystem */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -182,6 +183,7 @@
 			files = (
 				CA3000000000000000000040 /* IrisinProtocol in Frameworks */,
 				CA3000000000000000000042 /* IrisinInstaller in Frameworks */,
+				CA3000000000000000000044 /* IrisinSystem in Frameworks */,
 			);
 		};
 		CA8000000000000000000012 /* Frameworks */ = {
@@ -344,6 +346,7 @@
 			packageProductDependencies = (
 				CA3000000000000000000041 /* IrisinProtocol */,
 				CA3000000000000000000043 /* IrisinInstaller */,
+				CA3000000000000000000045 /* IrisinSystem */,
 			);
 			productName = "irisin-install";
 			productReference = CA3000000000000000000001 /* irisin-install */;
@@ -1223,6 +1226,10 @@
 		CA3000000000000000000043 /* IrisinInstaller */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = IrisinInstaller;
+		};
+		CA3000000000000000000045 /* IrisinSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IrisinSystem;
 		};
 		CA8000000000000000000041 /* IrisinProtocol */ = {
 			isa = XCSwiftPackageProductDependency;

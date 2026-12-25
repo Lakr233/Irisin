@@ -101,7 +101,7 @@ extension InstallerRunner {
     /// goes (the harness). RootHide on Apple TV has one of its own.
     private var nativeArchitecture: String? {
         switch layout.kind {
-        case .none:
+        case .none, .contained:
             nil
         case .rootless:
             BootstrapArchitecture.rootless.rawValue

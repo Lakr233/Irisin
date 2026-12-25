@@ -57,7 +57,7 @@ public struct BootstrapLayout: Equatable, Sendable {
     /// How the bootstrap's own programs spell one of *its* files.
     public func bootstrapPath(_ path: String) -> String {
         switch kind {
-        case .none, .roothide: path
+        case .none, .roothide, .contained: path
         case let .rootless(prefix): prefix + path
         }
     }
@@ -66,7 +66,7 @@ public struct BootstrapLayout: Equatable, Sendable {
     /// such as a `.deb` in the app's documents.
     public func systemPath(_ path: String) -> String {
         switch kind {
-        case .none, .rootless: path
+        case .none, .rootless, .contained: path
         case .roothide: "/rootfs" + path
         }
     }
@@ -81,7 +81,7 @@ public struct BootstrapLayout: Equatable, Sendable {
             } else {
                 path
             }
-        case let .roothide(jbroot): path.utf8.first == 0x2F ? jbroot + path : path
+        case let .roothide(root), let .contained(root): path.utf8.first == 0x2F ? root + path : path
         }
     }
 

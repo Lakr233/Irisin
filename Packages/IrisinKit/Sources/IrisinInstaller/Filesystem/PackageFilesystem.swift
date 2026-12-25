@@ -45,7 +45,13 @@ final class PackageFilesystem {
             storage.append(variable)
         }
         self.storage = storage
-        journal = database.appendingPathComponent("irisin-journal").appendingPathComponent(UUID().uuidString)
+        // a journal an earlier version left is compared with this spelling
+        let directory = if case .contained = layout.kind {
+            self.database
+        } else {
+            database
+        }
+        journal = directory.appendingPathComponent("irisin-journal").appendingPathComponent(UUID().uuidString)
     }
 
     func recover() throws {
@@ -60,7 +66,7 @@ final class PackageFilesystem {
                 Self.removeJournalDirectory(interrupted)
                 continue
             }
-            let saved = try Self.journalRecords(Data(contentsOf: record))
+            let saved = try Self.journalRecords(Data(contentsOf: record)).map(restoringRoot)
             backups = try saved.map { backup in
                 // a journal spells a destination the way its own run did
                 guard let path = physical(backup.destination.path, followingLast: false),
@@ -192,7 +198,32 @@ final class PackageFilesystem {
             handle = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
         }
         // a JSON string escapes its newlines, so one record is one line
-        try handle?.write(contentsOf: JSONEncoder().encode(JournalRecord(at: place, backup: backups[place])) + [0x0A])
+        try handle?.write(contentsOf: JSONEncoder().encode(JournalRecord(at: place, backup: withoutRoot(backups[place]))) + [0x0A])
+    }
+
+    /// A physical path as it lies under the root, from `/`.
+    private func pathUnderRoot(_ url: URL) -> String {
+        guard root.path != "/" else { return url.path }
+        // the database's own files are named by the caller, whose spelling
+        // of the root may be another one (`/var` for `/private/var`)
+        let path = url.path.hasPrefix(root.path + "/")
+            ? url.path
+            : physical(url.path, followingLast: false) ?? url.path
+        guard path.hasPrefix(root.path + "/") else { return path }
+        return String(path.dropFirst(root.path.count))
+    }
+
+    /// A record as the journal keeps it. Contained, the root may have moved
+    /// by the time an interrupted run is recovered, so it is left out.
+    private func withoutRoot(_ backup: PackageFileBackup) -> PackageFileBackup {
+        guard case .contained = layout.kind else { return backup }
+        return backup.moved { URL(fileURLWithPath: pathUnderRoot($0)) }
+    }
+
+    /// The reverse of `withoutRoot`.
+    private func restoringRoot(_ backup: PackageFileBackup) -> PackageFileBackup {
+        guard case .contained = layout.kind else { return backup }
+        return backup.moved { URL(fileURLWithPath: root.path + $0.path) }
     }
 
     /// The journal's lines, the last one for a place winning, in their order.
@@ -237,6 +268,7 @@ final class PackageFilesystem {
     func isScaffolding(_ path: String) -> Bool {
         switch layout.kind {
         case .none: false
+        case .contained: ContainedRoot.isScaffolding(path)
         case let .rootless(prefix): path == prefix || prefix.hasPrefix(path + "/")
         case .roothide: path == "/rootfs" || path.hasPrefix("/rootfs/")
         }
@@ -448,7 +480,7 @@ final class PackageFilesystem {
                 try Self.clone(archive.content(entry.file!), to: temporary)
                 installed = entry.file!.sha256
             case .symbolicLink:
-                let text = layout.linkText(entry.linkTarget!)
+                let text = layout.linkText(entry.linkTarget!, at: pathUnderRoot(destination))
                 try FileManager.default.createSymbolicLink(atPath: temporary.path, withDestinationPath: text)
                 installed = "link:" + text
                 lastDirectory = nil
@@ -474,7 +506,7 @@ final class PackageFilesystem {
             throw PackageFailure("Cannot set file ownership: \(entry.path)")
         }
         if entry.kind != .symbolicLink {
-            guard chmod(destination.path, mode_t(mode ?? entry.mode)) == 0 else {
+            guard chmod(destination.path, permissions(of: entry, mode: mode)) == 0 else {
                 throw PackageFailure("Cannot set permissions: \(entry.path)")
             }
             // the archive's time, the one the filesystem keeps: asking
@@ -488,6 +520,15 @@ final class PackageFilesystem {
                 throw PackageFailure("Cannot set the modification time: \(entry.path)")
             }
         }
+    }
+
+    /// Contained, every file is the app's own: no setuid or setgid, which
+    /// its sandbox refuses, and never a mode that locks the app out of what
+    /// it has to replace or remove later.
+    private func permissions(of entry: PreparedEntry, mode: UInt32?) -> mode_t {
+        let mode = mode_t(mode ?? entry.mode)
+        guard case .contained = layout.kind else { return mode }
+        return mode & 0o777 | (entry.kind == .directory ? 0o700 : 0o600)
     }
 
     func isDirectory(_ url: URL) -> Bool {
@@ -518,9 +559,10 @@ final class PackageFilesystem {
         case S_IFDIR:
             return true
         case S_IFLNK:
-            let proposed = target.hasPrefix("/")
-                ? layout.linkedPath(layout.linkText(target))
-                : destination.deletingLastPathComponent().path + "/" + target
+            let written = layout.linkText(target, at: pathUnderRoot(destination))
+            let proposed = written.hasPrefix("/")
+                ? layout.linkedPath(written)
+                : destination.deletingLastPathComponent().path + "/" + written
             var old = stat()
             var new = stat()
             guard let current = physical(destination.path, followingLast: true),

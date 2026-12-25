@@ -275,7 +275,7 @@ final class Installer {
             level: .info
         )
 
-        if case .daemon = PrivilegedBackend.backend {
+        if PrivilegedBackend.backend?.canInstall == true {
             // without one, the refusal that follows says it all
             monitor.append(PrivilegedBackend.localizedStatus)
         }

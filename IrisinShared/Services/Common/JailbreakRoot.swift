@@ -83,8 +83,8 @@ nonisolated enum JailbreakRoot {
     /// daemon has answered, and with libroot's prefix until then. The two
     /// can disagree on a bootstrap libroot was not built for.
     static func installedPath(_ absolutePath: String) -> String {
-        if case let .daemon(root) = PrivilegedBackend.backend {
-            return root + absolutePath
+        if let backend = PrivilegedBackend.backend, backend.canInstall {
+            return backend.installRoot + absolutePath
         }
         return path(absolutePath)
     }
