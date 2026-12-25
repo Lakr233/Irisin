@@ -28,13 +28,13 @@ class RepositoryRow: UIView {
     }
 
     var icon = UIImageView().then {
-        $0.image = UIImage(named: "RepositoryTableCell.Missing")
+        $0.image = UIImage(named: "RepositoryTableCell.Missing", in: HostEnvironment.resources, compatibleWith: nil)
         $0.layer.cornerRadius = 8
         $0.clipsToBounds = true
         $0.contentMode = .scaleAspectFit
     }
 
-    let arrow = UIImageView(image: UIImage(named: "RepositoryTableCell.Right")).then {
+    let arrow = UIImageView(image: UIImage(named: "RepositoryTableCell.Right", in: HostEnvironment.resources, compatibleWith: nil)).then {
         $0.contentMode = .scaleAspectFit
     }
 

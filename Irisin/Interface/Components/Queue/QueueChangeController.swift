@@ -393,7 +393,7 @@ final class QueueChangeController: UIViewController, UITableViewDelegate {
             case .moved:
                 solve()
             case let .withdrawn(packages):
-                let names = ListFormatter.localizedString(byJoining: packages.map(name(of:)))
+                let names = String(list: packages.map(name(of:)))
                 presentConfirmation(
                     title: "Repositories Changed",
                     message: "While you reviewed this change, a refresh updated or removed these packages: \(names). Check the change again before you confirm.",
@@ -575,7 +575,7 @@ final class QueueChangeController: UIViewController, UITableViewDelegate {
                 details.append(repositoryMove(from: origin, to: change.package.repoRef))
             }
             if let dependents = migration?.requiredBy[identity], !dependents.isEmpty {
-                details.append(String(localized: "Required by \(ListFormatter.localizedString(byJoining: dependents))"))
+                details.append(String(localized: "Required by \(String(list: dependents))"))
             }
             content = change.content(icon: icons.icon(of: change.package), details: details)
         case .migrate:
@@ -598,7 +598,7 @@ final class QueueChangeController: UIViewController, UITableViewDelegate {
                 let names = blockedBy.map { dependent in
                     installed.first { $0.identity == dependent }.map(self.name(of:)) ?? dependent
                 }
-                subtitle.append(String(localized: "Required by \(ListFormatter.localizedString(byJoining: names))"))
+                subtitle.append(String(localized: "Required by \(String(list: names))"))
             }
             content.secondaryText = subtitle.filter { !$0.isEmpty }.joined(separator: " · ")
         case .unchanged:

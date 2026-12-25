@@ -40,7 +40,7 @@ nonisolated enum RecommendedRepositories {
 
     /// The source lines for this app, as its bundle has them.
     static var lines: [String] {
-        guard let directory = Bundle.main.resourceURL else { return [] }
+        guard let directory = HostEnvironment.resources.resourceURL else { return [] }
         return lines(
             in: directory,
             architecture: PackagedArchitecture.architecture,

@@ -217,7 +217,7 @@ final class PathListController: UITableViewController {
     ) -> UIContextMenuConfiguration? {
         guard let path = dataSource.itemIdentifier(for: indexPath) else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            UIMenu(title: path, children: [
+            var actions: [UIMenuElement] = [
                 UIAction(
                     title: String(localized: "Copy Name"),
                     image: UIImage(systemName: "doc.on.doc")
@@ -230,15 +230,19 @@ final class PathListController: UITableViewController {
                 ) { _ in
                     UIPasteboard.general.string = path
                 },
-                UIAction(
+            ]
+            // Fila cannot reach into another app's container
+            if !HostEnvironment.isEmbedded {
+                actions.append(UIAction(
                     title: String(localized: "Reveal in Fila"),
                     image: UIImage(systemName: "folder")
                 ) { [weak self] _ in
                     // Fila browses the raw filesystem, so the path a package
                     // lists has to carry the bootstrap root.
                     self?.revealInFila(path: JailbreakRoot.diskPath(ofListed: path))
-                },
-            ])
+                })
+            }
+            return UIMenu(title: path, children: actions)
         }
     }
 }

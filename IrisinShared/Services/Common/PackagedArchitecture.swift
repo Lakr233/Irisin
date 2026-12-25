@@ -23,7 +23,7 @@ nonisolated enum PackagedArchitecture {
     /// The architecture the package says it is for, or nil for a build that
     /// was never packaged (Xcode, the simulator). An unrecognized string
     /// stays a mismatch; it must not silently become the detected value.
-    static let packaged = Bundle.main.infoDictionary?[infoKey] as? String
+    static let packaged = HostEnvironment.architecture ?? Bundle.main.infoDictionary?[infoKey] as? String
 
     /// A packaged build never switches architecture to fit its environment.
     /// Only an unpackaged development build uses the detected architecture.
@@ -35,7 +35,7 @@ nonisolated enum PackagedArchitecture {
     /// Apple TV serves RootHide alone, so the
     /// launchpad there takes its one architecture, the simulator's stand-in
     /// root included.
-    static let detected: String = {
+    static let detected: String = HostEnvironment.architecture ?? {
         #if os(tvOS)
             BootstrapArchitecture.appleTVRoothide.rawValue
         #else

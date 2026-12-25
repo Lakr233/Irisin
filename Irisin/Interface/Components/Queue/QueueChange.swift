@@ -121,7 +121,7 @@ nonisolated struct QueueChange: Hashable, Sendable {
         }
         return dependents.isEmpty
             ? String(localized: "Required")
-            : String(localized: "Required by \(ListFormatter.localizedString(byJoining: dependents))")
+            : String(localized: "Required by \(String(list: dependents))")
     }
 
     /// What goes under the name: the download still to come, the size on

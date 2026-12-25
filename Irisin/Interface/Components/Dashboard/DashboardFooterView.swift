@@ -17,7 +17,7 @@ final class DashboardFooterView: UICollectionReusableView {
         $0.textColor = .secondaryLabel
         $0.textAlignment = .center
         $0.numberOfLines = 0
-        let info = Bundle.main.infoDictionary
+        let info = HostEnvironment.resources.infoDictionary
         let name = info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String ?? "Irisin"
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"

@@ -36,7 +36,7 @@ struct CodeSheetContent {
 
 enum CodeSheetText {
     static var code: String {
-        String(localized: "Code", comment: "Title of a code block's sheet when it names no language.")
+        String(localized: "Code", bundle: MarkdownViewStrings.bundle, comment: "Title of a code block's sheet when it names no language.")
     }
 }
 

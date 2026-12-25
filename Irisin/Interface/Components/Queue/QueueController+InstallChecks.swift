@@ -20,18 +20,18 @@ extension QueueController {
         }
         return await withCheckedContinuation { continuation in
             let alert = AlertViewController(
-                title: String.LocalizationValue(String(localized: "dpkg Is Not Installed")),
-                message: String.LocalizationValue(message)
+                title: .resolved("dpkg Is Not Installed"),
+                message: .resolved(.init(message))
             ) { context in
                 if offersBootstrap {
-                    context.addAction(title: "Bootstrap Install", attribute: .accent) {
+                    context.addAction(title: .resolved("Bootstrap Install"), attribute: .accent) {
                         context.dispose { continuation.resume(returning: .bootstrapInstall) }
                     }
                 }
-                context.addAction(title: "Install Anyway") {
+                context.addAction(title: .resolved("Install Anyway")) {
                     context.dispose { continuation.resume(returning: .installAnyway) }
                 }
-                context.addAction(title: "Cancel") {
+                context.addAction(title: .resolved("Cancel")) {
                     context.dispose { continuation.resume(returning: .cancel) }
                 }
             }
@@ -42,7 +42,18 @@ extension QueueController {
     /// The packages that run scripts, before a queue with no dpkg under it
     /// goes on. `onConfirm` runs on Install Anyway.
     func warnAboutScripts(_ names: [String], onConfirm: @escaping () -> Void) {
-        let list = ListFormatter.localizedString(byJoining: names)
+        let list = String(list: names)
+        guard !HostEnvironment.isEmbedded else {
+            presentConfirmation(
+                title: "Scripts Will Be Skipped",
+                message: String.LocalizationValue(
+                    String(localized: "These packages run scripts, which Irisin skips here: \(list). Some features may not work.")
+                ),
+                confirmTitle: "Confirm",
+                onConfirm: onConfirm
+            )
+            return
+        }
         presentConfirmation(
             title: "Installation Likely to Fail",
             message: String.LocalizationValue(

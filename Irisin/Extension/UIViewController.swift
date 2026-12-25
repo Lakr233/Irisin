@@ -38,7 +38,7 @@ extension UIViewController {
         } else {
             // a sheet with nothing to push into gets its own bar: a title,
             // the screen's own bar items, and a way out
-            let navigator = UINavigationController(rootViewController: next)
+            let navigator = SheetNavigationController(rootViewController: next)
             next.navigationItem.leftBarButtonItem = UIBarButtonItem(
                 systemItem: .close,
                 primaryAction: UIAction { [weak navigator] _ in navigator?.dismiss(animated: true) }
@@ -63,7 +63,7 @@ extension UINavigationController {
     /// A form sheet around `root`: half height on the iPhone until the list
     /// needs more, on an opaque ground where iOS 26 would show glass.
     static func halfSheet(root: UIViewController) -> UINavigationController {
-        let navigator = UINavigationController(rootViewController: root)
+        let navigator = SheetNavigationController(rootViewController: root)
         navigator.modalPresentationStyle = .formSheet
         navigator.preferredContentSize = root.preferredPopOverSize
         // the root's own view: the sheet clears the navigator's ground, and
@@ -78,5 +78,16 @@ extension UINavigationController {
             sheet.prefersGrabberVisible = true
         }
         return navigator
+    }
+}
+
+/// The bar around whatever is presented as a page of its own. Always this
+/// class: a presented page is not inside the interface that presented it, and
+/// a copy of Irisin inside another app dresses its own pages by the class
+/// they are in (`HostInterface.adopt`).
+final class SheetNavigationController: UINavigationController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        HostInterface.adopt(self)
     }
 }

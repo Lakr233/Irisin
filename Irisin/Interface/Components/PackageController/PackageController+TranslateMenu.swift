@@ -88,7 +88,7 @@ extension PackageController {
         restore: @escaping () -> Void
     ) -> UIMenu {
         func name(_ locale: Locale) -> String {
-            Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+            HostEnvironment.locale.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
         }
         func action(_ locale: Locale?, title: String) -> UIAction {
             // the user's own language is "zh-Hans" where the engine lists "zh_CN"

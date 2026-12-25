@@ -310,6 +310,7 @@ class RepositoryDetailController: UIViewController {
                 ?? String(localized: "No description.")
         case .sections:
             let formatter = DateFormatter().then {
+                $0.locale = HostEnvironment.locale
                 $0.formatterBehavior = .behavior10_4
                 $0.dateStyle = .medium
                 $0.timeStyle = .medium

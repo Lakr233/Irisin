@@ -217,6 +217,9 @@ class RepositoriesController: UIViewController {
 
     // MARK: - EDITING
 
+    /// What the leading side held before the selection's button.
+    private var restingLeadingItem: UIBarButtonItem?
+
     /// Editing is multi-selection: a two-finger drag on the list or Edit in
     /// the menu enters it, Done leaves it, and the bar carries what applies
     /// to the selected rows.
@@ -224,13 +227,18 @@ class RepositoriesController: UIViewController {
         super.setEditing(editing, animated: animated)
         tableView.setEditing(editing, animated: animated)
         if editing {
+            if navigationItem.leftBarButtonItem !== deleteSelectedItem {
+                restingLeadingItem = navigationItem.leftBarButtonItem
+            }
             navigationItem.setLeftBarButton(deleteSelectedItem, animated: animated)
             navigationItem.setRightBarButtonItems([
                 UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(endEditing)),
                 refreshSelectedItem,
             ], animated: animated)
         } else {
-            navigationItem.setLeftBarButton(nil, animated: animated)
+            if navigationItem.leftBarButtonItem === deleteSelectedItem {
+                navigationItem.setLeftBarButton(restingLeadingItem, animated: animated)
+            }
             // one liquid glass group: the ellipsis, then add
             navigationItem.setRightBarButtonItems([
                 UIBarButtonItem(

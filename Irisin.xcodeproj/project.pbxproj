@@ -39,6 +39,25 @@
 		CA3000000000000000000040 /* IrisinProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = CA3000000000000000000041 /* IrisinProtocol */; };
 		CA3000000000000000000042 /* IrisinInstaller in Frameworks */ = {isa = PBXBuildFile; productRef = CA3000000000000000000043 /* IrisinInstaller */; };
 		CA3000000000000000000044 /* IrisinSystem in Frameworks */ = {isa = PBXBuildFile; productRef = CA3000000000000000000045 /* IrisinSystem */; };
+		CAA0000000000000000000B0 /* IrisinProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A0 /* IrisinProtocol */; };
+		CAA0000000000000000000B1 /* IrisinClient in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A1 /* IrisinClient */; };
+		CAA0000000000000000000B2 /* IrisinInstaller in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A2 /* IrisinInstaller */; };
+		CAA0000000000000000000B3 /* IrisinVendor in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A3 /* IrisinVendor */; };
+		CAA0000000000000000000B4 /* AptRepository in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A4 /* AptRepository */; };
+		CAA0000000000000000000B5 /* AptResolver in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A5 /* AptResolver */; };
+		CAA0000000000000000000B6 /* PackageDepiction in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A6 /* PackageDepiction */; };
+		CAA0000000000000000000B7 /* Dog in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A7 /* Dog */; };
+		CAA0000000000000000000B8 /* SnapKit in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A8 /* SnapKit */; };
+		CAA0000000000000000000B9 /* SDWebImage in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A9 /* SDWebImage */; };
+		CAA0000000000000000000BA /* SPIndicator in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AA /* SPIndicator */; };
+		CAA0000000000000000000BB /* LitextAnimation in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AB /* LitextAnimation */; };
+		CAA0000000000000000000BC /* AlertController in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AC /* AlertController */; };
+		CAA0000000000000000000BD /* Then in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AD /* Then */; };
+		CAA0000000000000000000BE /* OrderedCollections in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AE /* OrderedCollections */; };
+		CAB0000000000000000000B0 /* IrisinKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CAA000000000000000000001 /* IrisinKit.framework */; };
+		CAB0000000000000000000B1 /* IrisinKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = CAA000000000000000000001 /* IrisinKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		CAB0000000000000000000B2 /* WCDBSwift in Frameworks */ = {isa = PBXBuildFile; productRef = CAB0000000000000000000A0 /* WCDBSwift */; };
+		CAC0000000000000000000B0 /* IrisinKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CAA000000000000000000001 /* IrisinKit.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -63,7 +82,35 @@
 			remoteGlobalIDString = CA1000000000000000000010;
 			remoteInfo = Irisin;
 		};
+		CAB000000000000000000020 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CAA000000000000000000010;
+			remoteInfo = IrisinKit;
+		};
+		CAC000000000000000000020 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CAB000000000000000000010;
+			remoteInfo = IrisinKitExampleApp;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CAB000000000000000000014 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				CAB0000000000000000000B1 /* IrisinKit.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		CA9000000000000000000001 /* irisin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = irisin.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -72,6 +119,9 @@
 		CA8000000000000000000001 /* irisin-cli */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "irisin-cli"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA3000000000000000000001 /* irisin-install */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "irisin-install"; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA7000000000000000000001 /* IrisinUnitTest.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IrisinUnitTest.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAA000000000000000000001 /* IrisinKit.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = IrisinKit.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAB000000000000000000001 /* IrisinKitExampleApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IrisinKitExampleApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAC000000000000000000001 /* IrisinKitTest.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IrisinKitTest.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -86,6 +136,46 @@
 			);
 			target = CA9000000000000000000010 /* IrisinLaunchpad */;
 		};
+		CAA000000000000000000003 /* Exceptions for "Irisin" folder in "IrisinKit" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Application/AppDelegate.swift,
+				Application/HostActions.swift,
+				Application/HostInterface.swift,
+				Application/SceneDelegate.swift,
+				"Application/UIApplication+Exit.swift",
+				"Interface/Components/OperationController/OwnRegistration+Exit.swift",
+				Interface/UnsupportedArchitectureController.swift,
+				"Resources/Environments/default-list-appletvos-arm64e.plist",
+				"Resources/Environments/default-list-iphoneos-arm64.plist",
+				"Resources/Environments/default-list-iphoneos-arm64e.plist",
+				"Resources/Environments/default-list-managed.plist",
+				Resources/InfoPlist.xcstrings,
+				Resources/Settings.bundle,
+				main.swift,
+			);
+			target = CAA000000000000000000010 /* IrisinKit */;
+		};
+		CAA000000000000000000004 /* Exceptions for "IrisinShared" folder in "IrisinKit" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Application/HostEnvironment.swift,
+				Services/WebManagement/OperationFeed.swift,
+				Services/WebManagement/QRCodeImage.swift,
+				Services/WebManagement/WebCalls.swift,
+				Services/WebManagement/WebManagement.swift,
+				Services/WebManagement/WebRequests.swift,
+				Services/WebManagement/WebRun.swift,
+			);
+			target = CAA000000000000000000010 /* IrisinKit */;
+		};
+		CAA000000000000000000005 /* Exceptions for "IrisinFramework" folder in "IrisinKit" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Package/IrisinKitDependencies.swift,
+			);
+			target = CAA000000000000000000010 /* IrisinKit */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -93,6 +183,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				CA9000000000000000000003 /* Exceptions for "Irisin" folder in "IrisinLaunchpad" target */,
+				CAA000000000000000000003 /* Exceptions for "Irisin" folder in "IrisinKit" target */,
 			);
 			path = Irisin;
 			sourceTree = "<group>";
@@ -104,6 +195,9 @@
 		};
 		CA9000000000000000000004 /* IrisinShared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CAA000000000000000000004 /* Exceptions for "IrisinShared" folder in "IrisinKit" target */,
+			);
 			path = IrisinShared;
 			sourceTree = "<group>";
 		};
@@ -135,6 +229,24 @@
 		CA7000000000000000000002 /* IrisinUnitTest */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = IrisinUnitTest;
+			sourceTree = "<group>";
+		};
+		CAA000000000000000000002 /* IrisinFramework */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CAA000000000000000000005 /* Exceptions for "IrisinFramework" folder in "IrisinKit" target */,
+			);
+			path = IrisinFramework;
+			sourceTree = "<group>";
+		};
+		CAB000000000000000000002 /* IrisinKitExampleApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = IrisinKitExampleApp;
+			sourceTree = "<group>";
+		};
+		CAC000000000000000000002 /* IrisinKitTest */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = IrisinKitTest;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -202,6 +314,39 @@
 			files = (
 			);
 		};
+		CAA000000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				CAA0000000000000000000B0 /* IrisinProtocol in Frameworks */,
+				CAA0000000000000000000B1 /* IrisinClient in Frameworks */,
+				CAA0000000000000000000B2 /* IrisinInstaller in Frameworks */,
+				CAA0000000000000000000B3 /* IrisinVendor in Frameworks */,
+				CAA0000000000000000000B4 /* AptRepository in Frameworks */,
+				CAA0000000000000000000B5 /* AptResolver in Frameworks */,
+				CAA0000000000000000000B6 /* PackageDepiction in Frameworks */,
+				CAA0000000000000000000B7 /* Dog in Frameworks */,
+				CAA0000000000000000000B8 /* SnapKit in Frameworks */,
+				CAA0000000000000000000B9 /* SDWebImage in Frameworks */,
+				CAA0000000000000000000BA /* SPIndicator in Frameworks */,
+				CAA0000000000000000000BB /* LitextAnimation in Frameworks */,
+				CAA0000000000000000000BC /* AlertController in Frameworks */,
+				CAA0000000000000000000BD /* Then in Frameworks */,
+				CAA0000000000000000000BE /* OrderedCollections in Frameworks */,
+			);
+		};
+		CAB000000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				CAB0000000000000000000B0 /* IrisinKit.framework in Frameworks */,
+				CAB0000000000000000000B2 /* WCDBSwift in Frameworks */,
+			);
+		};
+		CAC000000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				CAC0000000000000000000B0 /* IrisinKit.framework in Frameworks */,
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -217,6 +362,9 @@
 				CA3000000000000000000002 /* IrisinInstall */,
 				CA8000000000000000000002 /* IrisinCLI */,
 				CA7000000000000000000002 /* IrisinUnitTest */,
+				CAA000000000000000000002 /* IrisinFramework */,
+				CAB000000000000000000002 /* IrisinKitExampleApp */,
+				CAC000000000000000000002 /* IrisinKitTest */,
 				CA0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -230,6 +378,9 @@
 				CA3000000000000000000001 /* irisin-install */,
 				CA8000000000000000000001 /* irisin-cli */,
 				CA7000000000000000000001 /* IrisinUnitTest.xctest */,
+				CAA000000000000000000001 /* IrisinKit.framework */,
+				CAB000000000000000000001 /* IrisinKitExampleApp.app */,
+				CAC000000000000000000001 /* IrisinKitTest.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -398,6 +549,93 @@
 			productReference = CA7000000000000000000001 /* IrisinUnitTest.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		CAA000000000000000000010 /* IrisinKit */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CAA000000000000000000030 /* Build configuration list for PBXNativeTarget "IrisinKit" */;
+			buildPhases = (
+				CAA000000000000000000011 /* Sources */,
+				CAA000000000000000000012 /* Frameworks */,
+				CAA000000000000000000013 /* Resources */,
+				CAA000000000000000000014 /* Collect Licenses */,
+				CAA000000000000000000015 /* Embed Package Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CA1000000000000000000002 /* Irisin */,
+				CA9000000000000000000004 /* IrisinShared */,
+				CAA000000000000000000002 /* IrisinFramework */,
+			);
+			name = IrisinKit;
+			packageProductDependencies = (
+				CAA0000000000000000000A0 /* IrisinProtocol */,
+				CAA0000000000000000000A1 /* IrisinClient */,
+				CAA0000000000000000000A2 /* IrisinInstaller */,
+				CAA0000000000000000000A3 /* IrisinVendor */,
+				CAA0000000000000000000A4 /* AptRepository */,
+				CAA0000000000000000000A5 /* AptResolver */,
+				CAA0000000000000000000A6 /* PackageDepiction */,
+				CAA0000000000000000000A7 /* Dog */,
+				CAA0000000000000000000A8 /* SnapKit */,
+				CAA0000000000000000000A9 /* SDWebImage */,
+				CAA0000000000000000000AA /* SPIndicator */,
+				CAA0000000000000000000AB /* LitextAnimation */,
+				CAA0000000000000000000AC /* AlertController */,
+				CAA0000000000000000000AD /* Then */,
+				CAA0000000000000000000AE /* OrderedCollections */,
+			);
+			productName = IrisinKit;
+			productReference = CAA000000000000000000001 /* IrisinKit.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		CAB000000000000000000010 /* IrisinKitExampleApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CAB000000000000000000030 /* Build configuration list for PBXNativeTarget "IrisinKitExampleApp" */;
+			buildPhases = (
+				CAB000000000000000000011 /* Sources */,
+				CAB000000000000000000012 /* Frameworks */,
+				CAB000000000000000000013 /* Resources */,
+				CAB000000000000000000014 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CAB000000000000000000021 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				CAB000000000000000000002 /* IrisinKitExampleApp */,
+			);
+			name = IrisinKitExampleApp;
+			packageProductDependencies = (
+				CAB0000000000000000000A0 /* WCDBSwift */,
+			);
+			productName = IrisinKitExampleApp;
+			productReference = CAB000000000000000000001 /* IrisinKitExampleApp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CAC000000000000000000010 /* IrisinKitTest */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CAC000000000000000000030 /* Build configuration list for PBXNativeTarget "IrisinKitTest" */;
+			buildPhases = (
+				CAC000000000000000000011 /* Sources */,
+				CAC000000000000000000012 /* Frameworks */,
+				CAC000000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CAC000000000000000000021 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				CAC000000000000000000002 /* IrisinKitTest */,
+			);
+			name = IrisinKitTest;
+			productName = IrisinKitTest;
+			productReference = CAC000000000000000000001 /* IrisinKitTest.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -426,6 +664,16 @@
 					CA7000000000000000000010 = {
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = CA1000000000000000000010;
+					};
+					CAA000000000000000000010 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					CAB000000000000000000010 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					CAC000000000000000000010 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = CAB000000000000000000010;
 					};
 				};
 			};
@@ -470,6 +718,7 @@
 				502F2D42304EBFBC006C2087 /* XCRemoteSwiftPackageReference "Then" */,
 				502F639B304F1353006C2087 /* XCRemoteSwiftPackageReference "swift-collections" */,
 				CA600000000000000000000D /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
+				CA600000000000000000000E /* XCRemoteSwiftPackageReference "wcdb.xcframework" */,
 			);
 			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
@@ -481,6 +730,9 @@
 				CA8000000000000000000010 /* irisin-cli */,
 				CA7000000000000000000010 /* IrisinUnitTest */,
 				CA9000000000000000000010 /* IrisinLaunchpad */,
+				CAA000000000000000000010 /* IrisinKit */,
+				CAB000000000000000000010 /* IrisinKitExampleApp */,
+				CAC000000000000000000010 /* IrisinKitTest */,
 			);
 		};
 /* End PBXProject section */
@@ -497,6 +749,21 @@
 			);
 		};
 		CA7000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		CAA000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		CAB000000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		CAC000000000000000000013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -539,6 +806,26 @@
 				"",
 			);
 		};
+		CAA000000000000000000014 /* Collect Licenses */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			name = "Collect Licenses";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Licenses.json",
+			);
+			shellPath = /bin/sh;
+			shellScript = (
+				"exec \"$SRCROOT/Scripts/collect-licenses.py\" --project \"$SRCROOT\" --build-dir \"$BUILD_DIR\" --output \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Licenses.json\"",
+				"",
+			);
+		};
+		CAA000000000000000000015 /* Embed Package Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			name = "Embed Package Resources";
+			shellPath = /bin/sh;
+			shellScript = "exec \"$SRCROOT/Scripts/embed-package-resources.sh\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -572,6 +859,21 @@
 			files = (
 			);
 		};
+		CAA000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		CAB000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		CAC000000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -589,6 +891,16 @@
 			isa = PBXTargetDependency;
 			target = CA1000000000000000000010 /* Irisin */;
 			targetProxy = CA7000000000000000000020 /* PBXContainerItemProxy */;
+		};
+		CAB000000000000000000021 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CAA000000000000000000010 /* IrisinKit */;
+			targetProxy = CAB000000000000000000020 /* PBXContainerItemProxy */;
+		};
+		CAC000000000000000000021 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CAB000000000000000000010 /* IrisinKitExampleApp */;
+			targetProxy = CAC000000000000000000020 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -962,6 +1274,147 @@
 			};
 			name = Release;
 		};
+		CAA000000000000000000031 /* Debug configuration for PBXNativeTarget "IrisinKit" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEFINES_MODULE = YES;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Irisin;
+				LD_EXPORT_SYMBOLS = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.irisin.kit;
+				PRODUCT_NAME = IrisinKit;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CAA000000000000000000032 /* Release configuration for PBXNativeTarget "IrisinKit" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEFINES_MODULE = YES;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				EXPORTED_SYMBOLS_FILE = "$(SRCROOT)/Configuration/IrisinKit.exports";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Irisin;
+				LD_EXPORT_SYMBOLS = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.irisin.kit;
+				PRODUCT_NAME = IrisinKit;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		CAB000000000000000000031 /* Debug configuration for PBXNativeTarget "IrisinKitExampleApp" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Packaging/IrisinKitExampleApp-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Irisin Example";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Irisin uses Face ID to verify that you own this device before it changes packages.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.irisin.kit.example;
+				PRODUCT_NAME = IrisinKitExampleApp;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CAB000000000000000000032 /* Release configuration for PBXNativeTarget "IrisinKitExampleApp" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Packaging/IrisinKitExampleApp-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Irisin Example";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Irisin uses Face ID to verify that you own this device before it changes packages.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.irisin.kit.example;
+				PRODUCT_NAME = IrisinKitExampleApp;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		CAC000000000000000000031 /* Debug configuration for PBXNativeTarget "IrisinKitTest" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.irisin.kit.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IrisinKitExampleApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)IrisinKitExampleApp";
+			};
+			name = Debug;
+		};
+		CAC000000000000000000032 /* Release configuration for PBXNativeTarget "IrisinKitTest" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = wiki.qaq.irisin.kit.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/IrisinKitExampleApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)IrisinKitExampleApp";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1018,6 +1471,30 @@
 			buildConfigurations = (
 				CA7000000000000000000031 /* Debug configuration for PBXNativeTarget "IrisinUnitTest" */,
 				CA7000000000000000000032 /* Release configuration for PBXNativeTarget "IrisinUnitTest" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		CAA000000000000000000030 /* Build configuration list for PBXNativeTarget "IrisinKit" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAA000000000000000000031 /* Debug configuration for PBXNativeTarget "IrisinKit" */,
+				CAA000000000000000000032 /* Release configuration for PBXNativeTarget "IrisinKit" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		CAB000000000000000000030 /* Build configuration list for PBXNativeTarget "IrisinKitExampleApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAB000000000000000000031 /* Debug configuration for PBXNativeTarget "IrisinKitExampleApp" */,
+				CAB000000000000000000032 /* Release configuration for PBXNativeTarget "IrisinKitExampleApp" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		CAC000000000000000000030 /* Build configuration list for PBXNativeTarget "IrisinKitTest" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAC000000000000000000031 /* Debug configuration for PBXNativeTarget "IrisinKitTest" */,
+				CAC000000000000000000032 /* Release configuration for PBXNativeTarget "IrisinKitTest" */,
 			);
 			defaultConfigurationName = Release;
 		};
@@ -1113,6 +1590,14 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 1.8.2;
+			};
+		};
+		CA600000000000000000000E /* XCRemoteSwiftPackageReference "wcdb.xcframework" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Lakr233/wcdb.xcframework";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.1.26102501;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -1255,6 +1740,79 @@
 			isa = XCSwiftPackageProductDependency;
 			package = CA600000000000000000000D /* XCRemoteSwiftPackageReference "swift-argument-parser" */;
 			productName = ArgumentParser;
+		};
+		CAA0000000000000000000A0 /* IrisinProtocol */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IrisinProtocol;
+		};
+		CAA0000000000000000000A1 /* IrisinClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IrisinClient;
+		};
+		CAA0000000000000000000A2 /* IrisinInstaller */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IrisinInstaller;
+		};
+		CAA0000000000000000000A3 /* IrisinVendor */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = IrisinVendor;
+		};
+		CAA0000000000000000000A4 /* AptRepository */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AptRepository;
+		};
+		CAA0000000000000000000A5 /* AptResolver */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AptResolver;
+		};
+		CAA0000000000000000000A6 /* PackageDepiction */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PackageDepiction;
+		};
+		CAA0000000000000000000A7 /* Dog */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA6000000000000000000009 /* XCRemoteSwiftPackageReference "Dog" */;
+			productName = Dog;
+		};
+		CAA0000000000000000000A8 /* SnapKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA6000000000000000000001 /* XCRemoteSwiftPackageReference "SnapKit" */;
+			productName = SnapKit;
+		};
+		CAA0000000000000000000A9 /* SDWebImage */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA6000000000000000000002 /* XCRemoteSwiftPackageReference "SDWebImage" */;
+			productName = SDWebImage;
+		};
+		CAA0000000000000000000AA /* SPIndicator */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA6000000000000000000003 /* XCRemoteSwiftPackageReference "SPIndicator" */;
+			productName = SPIndicator;
+		};
+		CAA0000000000000000000AB /* LitextAnimation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA6000000000000000000004 /* XCRemoteSwiftPackageReference "Litext" */;
+			productName = LitextAnimation;
+		};
+		CAA0000000000000000000AC /* AlertController */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA600000000000000000000A /* XCRemoteSwiftPackageReference "AlertController" */;
+			productName = AlertController;
+		};
+		CAA0000000000000000000AD /* Then */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 502F2D42304EBFBC006C2087 /* XCRemoteSwiftPackageReference "Then" */;
+			productName = Then;
+		};
+		CAA0000000000000000000AE /* OrderedCollections */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 502F639B304F1353006C2087 /* XCRemoteSwiftPackageReference "swift-collections" */;
+			productName = OrderedCollections;
+		};
+		CAB0000000000000000000A0 /* WCDBSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CA600000000000000000000E /* XCRemoteSwiftPackageReference "wcdb.xcframework" */;
+			productName = WCDBSwift;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

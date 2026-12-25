@@ -40,6 +40,7 @@ class SplitInterfaceController: UISplitViewController {
 
     func makeViewControllers() {
         sidebar.cards.onSelect = { [navigator] page in navigator.show(page) }
+        HostInterface.addExit(to: sidebar)
         let primary = UINavigationController(rootViewController: sidebar)
         primary.navigationBar.prefersLargeTitles = true
         setViewController(primary, for: .primary)

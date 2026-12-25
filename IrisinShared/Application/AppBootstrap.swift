@@ -43,7 +43,9 @@ enum AppBootstrap {
 
             // MARK: - DOWNLOAD ENGINE
 
-            CellularPolicy.allowForThisApplication()
+            if !HostEnvironment.isEmbedded {
+                CellularPolicy.allowForThisApplication()
+            }
 
             await Downloads.shared.load()
 
@@ -55,11 +57,16 @@ enum AppBootstrap {
 
             // MARK: - AUTOMATIC REFRESH
 
-            AutomaticRefresh.start()
+            // inside another app, once the interface is first opened
+            if !HostEnvironment.isEmbedded {
+                AutomaticRefresh.start()
+            }
 
             // MARK: - COMMAND LINE
 
-            CommandLineChanges.observe()
+            if !HostEnvironment.isEmbedded {
+                CommandLineChanges.observe()
+            }
         }
     }
 

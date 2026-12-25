@@ -23,7 +23,9 @@ extension SettingsController {
     /// style is iOS 16; DateComponentsFormatter says the same below it.
     private static func spelledInterval(_ seconds: TimeInterval) -> String {
         if #available(iOS 16, *) {
-            return Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide))
+            return Duration.seconds(seconds).formatted(
+                .units(allowed: [.days, .hours, .minutes], width: .wide).locale(HostEnvironment.locale)
+            )
         }
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.day, .hour, .minute]

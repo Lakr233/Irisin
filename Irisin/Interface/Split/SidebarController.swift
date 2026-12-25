@@ -125,7 +125,7 @@ class SidebarController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        title = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        title = HostEnvironment.resources.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
         navigationItem.largeTitleDisplayMode = .always
         view.backgroundColor = .panelBackground
 

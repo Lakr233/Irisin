@@ -23,7 +23,7 @@ public extension SystemAccess {
                 }
             },
             daemonManager: { _ in { try perform($0) } },
-            signalProcesses: ProcessTable.signal
+            signalProcesses: { ProcessTable.signal(processesNamed: $0, with: $1) }
         )
     #else
         /// icli is built for iOS and tvOS.

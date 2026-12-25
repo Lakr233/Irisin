@@ -23,7 +23,7 @@ import IrisinProtocol
 /// Nonisolated: `run` suspends on the daemon's transcript and is awaited from
 /// wherever the job was asked for, and `start` polls from a detached task.
 nonisolated enum PrivilegedBackend {
-    static let link = DaemonLink()
+    static let link = HostEnvironment.makeLink()
 
     /// The bound backend, nil until the handshake has answered.
     static var backend: DaemonLink.Backend? {

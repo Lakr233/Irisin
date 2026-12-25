@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The repositories IrisinKit adds the first time it starts, unless the app
+  around it names its own (IrisinConfiguration.repositories).
+-->
+<plist version="1.0">
+<array>
+	<dict>
+		<key>source</key>
+		<string>https://apt.owngoal.dev</string>
+	</dict>
+</array>
+</plist>

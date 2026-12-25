@@ -121,7 +121,7 @@ enum WebRun {
             } else {
                 let names = await QueueInstallChecks.packagesRunningScripts(in: plan)
                 if !names.isEmpty {
-                    let list = ListFormatter.localizedString(byJoining: names)
+                    let list = String(list: names)
                     let goOn = await WebManagement.shared.ask(.init(
                         title: String(localized: "Installation Likely to Fail"),
                         lines: [String(localized: "These packages run scripts that this system may not be able to run: \(list). The installation is likely to fail.")],

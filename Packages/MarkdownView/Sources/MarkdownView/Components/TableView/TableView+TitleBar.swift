@@ -1,22 +1,22 @@
 enum TableTitleText {
     static var table: String {
-        String(localized: "Table", comment: "Title of a table's bar.")
+        String(localized: "Table", bundle: MarkdownViewStrings.bundle, comment: "Title of a table's bar.")
     }
 
     static func table(hiddenRowCount: Int) -> String {
-        String(localized: "Table (\(hiddenRowCount) more rows not shown)", comment: "Title of a long table's bar, counting the rows it does not draw.")
+        String(localized: "Table (\(hiddenRowCount) more rows not shown)", bundle: MarkdownViewStrings.bundle, comment: "Title of a long table's bar, counting the rows it does not draw.")
     }
 
     static var copy: String {
-        String(localized: "Copy", comment: "Button that copies a table or a code block.")
+        String(localized: "Copy", bundle: MarkdownViewStrings.bundle, comment: "Button that copies a table or a code block.")
     }
 
     static var download: String {
-        String(localized: "Download", comment: "Button that saves a table or a code block as a file.")
+        String(localized: "Download", bundle: MarkdownViewStrings.bundle, comment: "Button that saves a table or a code block as a file.")
     }
 
     static var expand: String {
-        String(localized: "Expand", comment: "Button that opens a table or a code block in a sheet.")
+        String(localized: "Expand", bundle: MarkdownViewStrings.bundle, comment: "Button that opens a table or a code block in a sheet.")
     }
 }
 

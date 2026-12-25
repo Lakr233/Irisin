@@ -89,7 +89,7 @@ enum AppEnvironment {
         // reaches for none of that itself.
         AptEnvironment.bootstrap(AptRepositoryBootstrap.environment(documentsDirectory: documentsDirectory))
 
-        let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        let appVersion = HostEnvironment.resources.infoDictionary?["CFBundleShortVersionString"] as? String
 
         Dog.shared.join(
             "App",

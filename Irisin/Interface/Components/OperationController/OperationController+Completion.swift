@@ -36,19 +36,26 @@ extension OperationController {
         }
         // home screen work follows an install that happened, not one that is running or did not
         guard monitor.outcome?.succeeded == true, !monitor.requiresExit else { return [log] }
-        return [
-            log,
-            UIMenu(options: .displayInline, children: [
-                UIAction(
-                    title: String(localized: "Rebuild Icons"),
-                    image: UIImage(systemName: "square.grid.2x2")
-                ) { [weak self] _ in self?.rebuildIcons() },
-                UIAction(
-                    title: String(localized: "Reload Home Screen"),
-                    image: UIImage(systemName: "arrow.clockwise")
-                ) { [weak self] _ in self?.reloadHomeScreen() },
-            ]),
-        ]
+        var actions: [UIMenuElement] = []
+        if HostActions.rebuildsIcons {
+            actions.append(UIAction(
+                title: String(localized: "Rebuild Icons"),
+                image: UIImage(systemName: "square.grid.2x2")
+            ) { [weak self] _ in self?.rebuildIcons() })
+        }
+        if HostActions.reloadsHomeScreen {
+            actions.append(UIAction(
+                title: String(localized: "Reload Home Screen"),
+                image: UIImage(systemName: "arrow.clockwise")
+            ) { [weak self] _ in self?.reloadHomeScreen() })
+        }
+        if HostActions.restartsProcesses {
+            actions.append(UIAction(
+                title: String(localized: "Restart Processes"),
+                image: UIImage(systemName: "arrow.triangle.2.circlepath")
+            ) { [weak self] _ in self?.restartProcesses() })
+        }
+        return actions.isEmpty ? [log] : [log, UIMenu(options: .displayInline, children: actions)]
     }
 
     func finishOperation(succeeded: Bool, ending: OperationMonitor.Ending) {
@@ -99,10 +106,7 @@ extension OperationController {
 
     /// The page closes, then the home screen restarts and this app with it.
     private func reloadHomeScreen() {
-        dismiss(animated: true) {
-            UIApplication.prepareForExitAndSuspend()
-            Task { await PrivilegedBackend.run(.respring) }
-        }
+        dismiss(animated: true) { HostActions.reloadHomeScreen() }
     }
 
     private func rebuildIcons() {
@@ -112,7 +116,7 @@ extension OperationController {
         )
         present(progress, animated: true) { [weak self] in
             Task { [weak self] in
-                let outcome = await PrivilegedBackend.runMaintenance(.rebuildIconCache)
+                let outcome = await HostActions.rebuildIcons()
                 progress.dismiss(animated: true) {
                     self?.report(outcome, succeeded: "Icons rebuilt", failed: "Unable to Rebuild Icons")
                 }
@@ -120,8 +124,15 @@ extension OperationController {
         }
     }
 
+    private func restartProcesses() {
+        Task { [weak self] in
+            let outcome = await HostActions.restartProcesses()
+            self?.report(outcome, succeeded: "Processes restarted", failed: "Unable to Restart Processes")
+        }
+    }
+
     private func exitForUpgrade() {
-        OwnRegistration.finishUpdate(
+        HostActions.finishUpdate(
             from: self,
             registering: monitor?.operation.transaction.installsSelf ?? false
         )

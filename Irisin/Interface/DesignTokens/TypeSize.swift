@@ -148,9 +148,17 @@ extension UIImage.SymbolConfiguration {
 /// 27.0, while the text view and the field still take it). A label already
 /// on screen there keeps the size it was built with until the view is built
 /// again — which is why the font tokens above are computed and not stored.
+///
+/// Tables lose the space above their headers here too. `container` is the
+/// class the views are in, for a copy inside another app, whose own labels
+/// and tables are not ours to change; nil is the whole process.
 @MainActor
-func adoptDynamicTypeEverywhere() {
-    UILabel.appearance().adjustsFontForContentSizeCategory = true
-    UITextView.appearance().adjustsFontForContentSizeCategory = true
-    UITextField.appearance().adjustsFontForContentSizeCategory = true
+func adoptInterfaceAppearance(within container: (any UIAppearanceContainer.Type)? = nil) {
+    func proxy<View: UIView>(_: View.Type) -> View {
+        container.map { View.appearance(whenContainedInInstancesOf: [$0]) } ?? View.appearance()
+    }
+    proxy(UITableView.self).sectionHeaderTopPadding = 0
+    proxy(UILabel.self).adjustsFontForContentSizeCategory = true
+    proxy(UITextView.self).adjustsFontForContentSizeCategory = true
+    proxy(UITextField.self).adjustsFontForContentSizeCategory = true
 }

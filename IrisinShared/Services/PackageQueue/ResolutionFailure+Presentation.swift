@@ -18,7 +18,7 @@ nonisolated extension ResolutionFailure {
 
 nonisolated extension ResolutionFailure.Reason {
     var message: String {
-        let list = ListFormatter.localizedString(byJoining:)
+        let list = String.init(list:)
         return switch self {
         case let .unreadableVersion(package):
             String(localized: "\(package): the repository sent an unreadable version. Refresh the repository and try again.")

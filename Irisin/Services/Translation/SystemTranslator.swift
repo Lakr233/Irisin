@@ -18,7 +18,9 @@ import os
 /// `com.apple.private.translation` entitlement, which the app is signed with
 /// (`Packaging/irisin.entitlements`). Nothing is linked: the framework is
 /// opened by path and every class is looked up by name, so a system that
-/// renamed one fails closed as `Failure.unavailable`.
+/// renamed one fails closed as `Failure.unavailable`. So does a copy inside
+/// another app, which has no such entitlement and would wait for an answer
+/// that never comes.
 ///
 /// A request first goes the way the system prefers, which is Apple's server
 /// (or the large on-device model where there is one): the accurate answer.
@@ -127,7 +129,8 @@ nonisolated enum SystemTranslator {
             "/System/Library/Frameworks/Translation.framework/Translation", // iOS 18 and later
             "/System/Library/PrivateFrameworks/Translation.framework/Translation",
         ]
-        guard paths.contains(where: { dlopen($0, RTLD_LAZY) != nil }),
+        guard !HostEnvironment.isEmbedded,
+              paths.contains(where: { dlopen($0, RTLD_LAZY) != nil }),
               let translator = NSClassFromString("_LTTranslator") as? NSObject.Type,
               let request = NSClassFromString("_LTTextTranslationRequest") as? NSObject.Type,
               translator.instancesRespond(to: NSSelectorFromString("translate:")),

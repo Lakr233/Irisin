@@ -47,7 +47,7 @@ final class SettingsAccountCell: SettingsCell {
 
     func configure(repo: Repository) {
         self.repo = repo
-        iconView.image = UIImage(data: repo.avatar) ?? UIImage(named: "RepositoryTableCell.Missing")
+        iconView.image = UIImage(data: repo.avatar) ?? UIImage(named: "RepositoryTableCell.Missing", in: HostEnvironment.resources, compatibleWith: nil)
         titleLabel.text = repo.nickName
         // the row's own configure never runs here: the button covering a
         // signed-in row takes its name from the repository

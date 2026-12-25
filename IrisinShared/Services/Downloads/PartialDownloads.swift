@@ -13,12 +13,8 @@ import Foundation
 /// A finished download is moved out by `Downloads`; nothing stays here
 /// once it is either verified or given up on.
 nonisolated enum PartialDownloads {
-    /// In a caches folder named after the app: it has no container, and
-    /// `Library/Caches` is shared with every other app without one.
     static let directory: URL = {
-        let directory = FileManager.default
-            .urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("wiki.qaq.irisin/PartialDownloads")
+        let directory = HostEnvironment.partialDownloadsDirectory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
     }()

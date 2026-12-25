@@ -6,7 +6,6 @@
 import AptRepository
 import Dog
 import Foundation
-import IrisinProtocol
 
 /// Irisin's side of AptRepository's seams. The package holds no opinion on
 /// where settings live or where logs go; this is where that gets decided.
@@ -18,7 +17,7 @@ nonisolated enum AptRepositoryBootstrap {
             dpkgStatusLocation: JailbreakRoot.path("/Library/dpkg/status"),
             aptExtendedStatesLocation: JailbreakRoot.path("/var/lib/apt/extended_states"),
             deviceArchitecture: { PackagedArchitecture.architecture },
-            indexFallbacks: { BootstrapArchitecture.probeOrder.map(\.rawValue) },
+            indexFallbacks: { HostEnvironment.indexFallbacks },
             storage: SettingStore(),
             logger: DogLogger()
         )

@@ -4,13 +4,9 @@
 //
 
 import Foundation
-import IrisinProtocol
 
 /// Where this install keeps its state. Read from every thread, decided once.
-nonisolated let documentsDirectory: URL = FileManager
-    .default
-    .urls(for: .documentDirectory, in: .userDomainMask)[0]
-    .appendingPathComponent(IrisinWire.appDataFolderName)
+nonisolated let documentsDirectory: URL = HostEnvironment.documentsDirectory
 
 /// Deletes what Irisin created for itself when "Reset on Next Launch" is on
 /// in the Settings app (`Settings.bundle`): `documentsDirectory` (the
@@ -22,7 +18,8 @@ nonisolated let documentsDirectory: URL = FileManager
 /// with every other app without one; nothing else under it is touched, and
 /// installed packages belong to the bootstrap.
 func resetApplicationDataIfRequested() -> Result<Void, any Error>? {
-    guard UserDefaults.standard.bool(forKey: "ResetOnNextLaunch") else { return nil }
+    // another app's defaults are not Irisin's to read or erase
+    guard !HostEnvironment.isEmbedded, UserDefaults.standard.bool(forKey: "ResetOnNextLaunch") else { return nil }
     UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier ?? "wiki.qaq.irisin")
     PartialDownloads.clear()
     return Result {

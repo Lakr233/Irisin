@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
-    private let reloadThrottle = Throttler(minimumDelay: 0.5)
+    private let activity = InterfaceActivity()
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
@@ -66,44 +66,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneDidBecomeActive(_: UIScene) {
         guard PackagedArchitecture.incompatibilityMessage == nil else { return }
         Dog.shared.join(self, "sceneDidBecomeActive", level: .info)
-        // at launch the first read is `load()`'s own, and a second one right
-        // behind it reads the same file
-        guard AppBootstrap.isFinished else { return }
-        reloadThrottle.throttle {
-            Task {
-                await PackageCenter.default.reloadLocalPackages()
-            }
-        }
-        // back after a while away: what went out of date meanwhile is
-        // refreshed now, not at the next minute's look
-        AutomaticRefresh.check()
+        activity.becameActive()
     }
 
-    /// A repository added, changed or deleted a moment ago is written behind
-    /// whatever refresh holds the database: the app stays up until it is,
-    /// or the next launch reads the repositories as they were.
     func sceneDidEnterBackground(_: UIScene) {
-        let application = UIApplication.shared
-        let background = BackgroundTask()
-        background.identifier = application.beginBackgroundTask(withName: "RepositoryWrites") {
-            background.end()
-        }
-        Task {
-            await RepositoryCenter.default.writesLanded()
-            background.end()
-        }
-    }
-
-    /// One background task's identifier, ended once whichever of the work
-    /// and the system's deadline comes first.
-    private final class BackgroundTask {
-        var identifier = UIBackgroundTaskIdentifier.invalid
-
-        func end() {
-            guard identifier != .invalid else { return }
-            UIApplication.shared.endBackgroundTask(identifier)
-            identifier = .invalid
-        }
+        activity.enteredBackground()
     }
 
     func scene(_: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

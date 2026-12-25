@@ -12,15 +12,22 @@ extension UTType {
     /// Export Repository List write one, so a single repository and a whole
     /// list are the same file with a different number of entries. XML, so a
     /// reader who opens it in a text editor sees what they are about to add.
-    static let irisinRepositoryList = UTType(exportedAs: "wiki.qaq.irisin.repository-list")
+    static let irisinRepositoryList = ours("wiki.qaq.irisin.repository-list", filenameExtension: "irisinrepos")
 
     /// `.irisinrepo`: one repository with everything this app knows about it,
     /// its Release fields and its whole package catalogue. Binary, because a
     /// large repository's catalogue is the bulk of it.
-    static let irisinRepository = UTType(exportedAs: "wiki.qaq.irisin.repository")
+    static let irisinRepository = ours("wiki.qaq.irisin.repository", filenameExtension: "irisinrepo")
 
     /// Debian's, not ours: the app is a viewer for it and nothing more.
     static let debArchive = UTType(importedAs: "org.debian.deb-archive")
+
+    /// A type this app's Info.plist declares. Another app's need not: the
+    /// extension alone then says what a file is.
+    private static func ours(_ identifier: String, filenameExtension: String) -> UTType {
+        guard HostEnvironment.isEmbedded else { return UTType(exportedAs: identifier) }
+        return UTType(filenameExtension: filenameExtension) ?? .data
+    }
 }
 
 nonisolated enum RepositoryFileFailure: Error, Equatable {
