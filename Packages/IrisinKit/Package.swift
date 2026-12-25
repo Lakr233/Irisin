@@ -6,17 +6,20 @@ import PackageDescription
 /// carries out, and the app's link to the daemon.
 ///
 /// irisind links IrisinProtocol only. irisin-install links
-/// IrisinProtocol + IrisinInstaller, and through the installer our own
-/// icli (`IcliKit`), on iOS and tvOS, and `IrisinPreparation`, which reads a
-/// `.deb` with the libarchive icli already brings. The app links IrisinProtocol +
-/// IrisinClient, and calls IrisinInstaller only in the simulator. Nothing here imports UIKit and nothing
-/// third-party may reach the daemon: launchd caps it at 6 MB.
+/// IrisinProtocol + IrisinInstaller + IrisinSystem, and through the last our
+/// own icli (`IcliKit`), on iOS and tvOS; the installer brings
+/// `IrisinPreparation`, which reads a `.deb` with the libarchive icli already
+/// brings. The app links IrisinProtocol + IrisinClient, and calls
+/// IrisinInstaller only in the simulator and inside another app's sandbox.
+/// Nothing here imports UIKit and nothing third-party may reach the daemon:
+/// launchd caps it at 6 MB.
 let package = Package(
     name: "IrisinKit",
     platforms: [.iOS(.v15), .tvOS(.v16), .visionOS("2.0"), .macOS(.v13)],
     products: [
         .library(name: "IrisinProtocol", targets: ["IrisinProtocol"]),
         .library(name: "IrisinInstaller", type: .static, targets: ["IrisinInstaller"]),
+        .library(name: "IrisinSystem", type: .static, targets: ["IrisinSystem"]),
         .library(name: "IrisinClient", targets: ["IrisinClient"]),
         .library(name: "IrisinPreparation", targets: ["IrisinPreparation"]),
         .library(name: "IrisinVendor", targets: ["IrisinVendor"]),
@@ -73,16 +76,25 @@ let package = Package(
                 "CIrisinDB",
                 "IrisinProtocol",
                 "IrisinPreparation",
+            ]
+        ),
+
+        // What the helper does beyond its install root: LaunchServices,
+        // launchd and the home screen, through icli. Linked by the helper
+        // alone, so an installer inside another app carries none of it.
+        .target(
+            name: "IrisinSystem",
+            dependencies: [
+                "IrisinInstaller",
                 .product(name: "IcliKit", package: "icli", condition: .when(platforms: [.iOS, .tvOS])),
             ]
         ),
 
         // The app's side of the link: one request per call, the helper's
         // output as a stream of lines, and the rule for deciding that there is
-        // no daemon to wait for. The installer is a dependency for the
-        // simulator alone, where there is no daemon and `SimulatorDaemon`
-        // runs the job in the app's own process; SwiftPM cannot say "only
-        // there", and nothing names the module outside that condition.
+        // no daemon to wait for. The installer is a dependency for
+        // `InProcessInstaller`, which runs a job in the app's own process:
+        // the simulator, and Irisin inside another app.
         .target(name: "IrisinClient", dependencies: ["IrisinProtocol", "IrisinInstaller"]),
 
         // A paid repository's sign-in in the Keychain and the vendor's

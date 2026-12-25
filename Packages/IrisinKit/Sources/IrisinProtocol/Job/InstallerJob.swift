@@ -46,6 +46,16 @@ public enum InstallerJob: Codable, Equatable, Sendable {
     /// never through `run`.
     case external(External)
 
+    /// Whether the job needs nothing outside the install root: what is left
+    /// to a copy of Irisin inside another app's sandbox.
+    public var staysInInstallRoot: Bool {
+        switch self {
+        case .transaction, .repack: true
+        case .rebuildIconCache, .registerOwnApplication, .respring, .bootstrapIrisinDaemon, .bootoutIrisinDaemon,
+             .reloadAirDrop, .enterSafeMode, .prepareUserHome, .external: false
+        }
+    }
+
     /// Every package of ours starts with this, on both bootstraps.
     public static let selfIdentityPrefix = "wiki.qaq.irisin"
 

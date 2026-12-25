@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import IrisinInstaller
 import IrisinProtocol
+import IrisinSystem
 
 // `irisin-install`: the process `irisind` starts for one job.
 //
@@ -116,7 +117,7 @@ if case .repack = job, !hasRepackFile {
 }
 
 emit(.started(.init(job: job.name, uid: getuid(), installRoot: installRoot)))
-let runner = InstallerRunner(installRoot: installRoot, emit: emit)
+let runner = InstallerRunner(installRoot: installRoot, system: .live, emit: emit)
 let status = runner.run(job)
 emit(.exit(status))
 // The reader sees the end of the run before anything that would stop it.

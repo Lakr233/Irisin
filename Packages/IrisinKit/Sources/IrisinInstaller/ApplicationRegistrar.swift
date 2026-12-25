@@ -1,10 +1,7 @@
 import Foundation
 import IrisinProtocol
-#if canImport(IcliKit) && !targetEnvironment(simulator)
-    import IcliKit
-#endif
 
-/// icli, linked into the helper as `IcliKit`, asked to do the LaunchServices
+/// icli (`SystemAccess.live`), asked to do the LaunchServices
 /// work `uicache` used to and the graceful respring `sbreload` used to.
 ///
 /// One closed request per operation and a reply dictionary that is read
@@ -12,8 +9,8 @@ import IrisinProtocol
 /// message when it refused. Nothing the app sent is ever a request on its
 /// own authority; the bundle paths come from the package database and the
 /// applications directory.
-struct ApplicationRegistrar {
-    enum Request: Equatable {
+package struct ApplicationRegistrar {
+    package enum Request: Equatable {
         /// Register, or re-register an updated app at the same path. icli
         /// checks LaunchServices lists it afterwards.
         case register(bundle: String)
@@ -50,13 +47,17 @@ struct ApplicationRegistrar {
         }
     }
 
-    /// A refusal from whatever stands in for icli: the harness, or a platform
-    /// icli is not built for.
-    struct Refusal: Error {
-        let message: String
+    /// What icli refused with, or whatever stands in for it: the harness, a
+    /// platform icli is not built for.
+    package struct Refusal: Error {
+        package let message: String
+
+        package init(message: String) {
+            self.message = message
+        }
     }
 
-    /// `ApplicationRegistrar.live`, except in the harness.
+    /// `SystemAccess.registrar`, except in the harness.
     let perform: (Request) throws -> [String: Any]
 
     func register(bundleAt kernelPath: String) -> Outcome {
@@ -95,51 +96,6 @@ struct ApplicationRegistrar {
         if let refusal = error as? Refusal {
             return refusal.message
         }
-        #if canImport(IcliKit) && !targetEnvironment(simulator)
-            if let refusal = error as? IcliError {
-                return refusal.message
-            }
-        #endif
         return String(describing: error)
     }
-
-    #if targetEnvironment(simulator)
-        /// The simulator's home screen is not ours to change: every request
-        /// is announced and answered as done, with the empty reply the
-        /// callers already read as nothing to count.
-        static func live(emit: @escaping (InstallerEvent) -> Void) -> (Request) throws -> [String: Any] {
-            { request in
-                emit(.notice("Simulator: \(request) was not carried out"))
-                return [:]
-            }
-        }
-
-    #elseif canImport(IcliKit)
-        static func live(emit _: @escaping (InstallerEvent) -> Void) -> (Request) throws -> [String: Any] {
-            { request in
-                switch request {
-                case let .register(bundle):
-                    return try registerApp(bundle)
-                case let .unregister(bundle):
-                    return try unregisterApp(bundle, force: true)
-                case let .refresh(directory):
-                    do {
-                        return try refreshApps(directory: directory)
-                    } catch let IcliError.commandFailed(reply) {
-                        // The incomplete reply still lists what failed;
-                        // `refresh(directory:)` counts it.
-                        return reply
-                    }
-                case .respring:
-                    return try IcliKit.respring()
-                }
-            }
-        }
-
-    #else
-        /// icli is built for iOS and tvOS; a Mac has no home screen to tell.
-        static func live(emit _: @escaping (InstallerEvent) -> Void) -> (Request) throws -> [String: Any] {
-            { _ in throw Refusal(message: "icli is not available on this platform") }
-        }
-    #endif
 }

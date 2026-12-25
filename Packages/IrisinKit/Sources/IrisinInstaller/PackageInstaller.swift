@@ -19,6 +19,8 @@ public final class PackageInstaller {
     /// `IRISIN_INSTALLER_*` for every maintainer script a run starts
     /// (`InstallerIdentity`): who installs, for which client.
     private let installerEnvironment: [String: String]
+    /// False where no process can be started (`SystemAccess.isContained`).
+    private let runsScripts: Bool
     private let emit: (InstallerEvent) -> Void
     /// Whether the last run put Irisin's own package (the one that ships
     /// this helper) on disk at the version it installs, whether or not the
@@ -36,6 +38,7 @@ public final class PackageInstaller {
         databaseDirectory: URL? = nil,
         scriptRoot: String = "",
         installerEnvironment: [String: String] = [:],
+        runsScripts: Bool = true,
         emit: @escaping (InstallerEvent) -> Void
     ) {
         root = URL(fileURLWithPath: installRoot.isEmpty ? "/" : installRoot).resolvingSymlinksInPath()
@@ -44,6 +47,7 @@ public final class PackageInstaller {
             ?? URL(fileURLWithPath: layout.resolve(layout.bootstrapPath("/Library/dpkg")))
         self.scriptRoot = scriptRoot
         self.installerEnvironment = installerEnvironment
+        self.runsScripts = runsScripts
         self.emit = emit
     }
 
@@ -77,6 +81,7 @@ public final class PackageInstaller {
             recoveryMode: transaction.recoveryMode,
             unpacks: !transaction.install.isEmpty,
             installerEnvironment: installerEnvironment,
+            runsScripts: runsScripts,
             emit: emit
         )
         if !transaction.dryRun {

@@ -20,11 +20,11 @@ private func irisinProcName(_ pid: Int32, _ buffer: UnsafeMutableRawPointer, _ b
 /// name compared is what `proc_name` reports: the executable's name, or the
 /// kernel's `p_comm` (its first 16 bytes) for a process that has no longer
 /// one, which is how `killall` matches too.
-enum ProcessTable {
+package enum ProcessTable {
     private static let allProcesses: UInt32 = 1 // PROC_ALL_PIDS
 
     /// Every pid whose process name is `name`, excluding this process.
-    static func processIdentifiers(named name: String) -> [pid_t] {
+    package static func processIdentifiers(named name: String) -> [pid_t] {
         let truncated = String(decoding: Array(name.utf8.prefix(16)), as: UTF8.self)
         let needed = irisinProcListPIDs(allProcesses, 0, nil, 0)
         guard needed > 0 else { return [] }
@@ -53,7 +53,7 @@ enum ProcessTable {
     /// principle be reused before `kill(2)` runs. The names this is called
     /// with are compile-time literals for long-lived system daemons, which
     /// is why that window is accepted here.
-    static func signal(processesNamed name: String, with number: Int32) -> Int {
+    package static func signal(processesNamed name: String, with number: Int32) -> Int {
         var delivered = 0
         for pid in processIdentifiers(named: name) where kill(pid, number) == 0 {
             delivered += 1

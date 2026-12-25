@@ -381,7 +381,7 @@ struct PackageRepackTests {
         let jbroot = "/private/var/containers/Bundle/Application/.jbroot-000114514191980C"
         let layout = BootstrapLayout(kind: .roothide(jbroot: jbroot))
         for text in ["/usr/bin/tool", "/", "/rootfs", "/rootfs/usr/bin/true", "tool", "../lib/x"] {
-            let round = layout.archivedLinkText(layout.linkText(text))
+            let round = layout.archivedLinkText(layout.linkText(text, at: "/link"))
             #expect(round == text, "\(text)")
         }
         // another spelling of the same root, and the name it had last time

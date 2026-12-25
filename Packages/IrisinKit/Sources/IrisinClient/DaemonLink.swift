@@ -19,6 +19,9 @@ public final class DaemonLink: @unchecked Sendable {
         /// empty on a rootful layout, `/var/jb` on rootless, a randomized
         /// directory on roothide.
         case daemon(installRoot: String)
+        /// Inside another app: jobs run in this process against a directory
+        /// of that app's own, and only the ones that stay inside it.
+        case contained(installRoot: String)
         /// There is no daemon here and there is not going to be one: a
         /// TrollStore or sideload install. Browsing works, nothing is
         /// installed, and every `run` is refused. The simulator never binds
@@ -26,13 +29,21 @@ public final class DaemonLink: @unchecked Sendable {
         case local
 
         public var installRoot: String {
-            guard case let .daemon(root) = self else { return "" }
-            return root
+            switch self {
+            case let .daemon(root), let .contained(root): root
+            case .local: ""
+            }
         }
 
+        /// A job sent to the daemon runs as root.
         public var isPrivileged: Bool {
             guard case .daemon = self else { return false }
             return true
+        }
+
+        /// Packages can be installed and removed.
+        public var canInstall: Bool {
+            self != .local
         }
     }
 
@@ -40,7 +51,7 @@ public final class DaemonLink: @unchecked Sendable {
         /// The directory that stands in for the bootstrap in the simulator,
         /// for the app's own reads of what is installed.
         public static var simulatedInstallRoot: String {
-            SimulatorDaemon.installRoot
+            SimulatorDaemon.installer.installRoot
         }
     #endif
 
@@ -57,6 +68,8 @@ public final class DaemonLink: @unchecked Sendable {
     }
 
     private let transport = DaemonTransport()
+    /// Set inside another app, where no daemon is ever looked for.
+    private let installer: InProcessInstaller?
     private let daemonIsInstalled: Bool
     private let grace: TimeInterval
     private let stateLock = NSLock()
@@ -71,6 +84,16 @@ public final class DaemonLink: @unchecked Sendable {
     public init(daemonIsInstalled: Bool, grace: TimeInterval = DaemonLink.graceBeforeFallback) {
         self.daemonIsInstalled = daemonIsInstalled
         self.grace = grace
+        installer = nil
+    }
+
+    /// Runs every job in this process. Bound from the start: there is no
+    /// handshake to wait for.
+    public init(installer: InProcessInstaller) {
+        daemonIsInstalled = false
+        grace = 0
+        self.installer = installer
+        bound = .contained(installRoot: installer.installRoot)
     }
 
     /// The backend already chosen, or nil while nothing has answered yet.
@@ -119,13 +142,11 @@ public final class DaemonLink: @unchecked Sendable {
         }
 
         guard let matched = ContainerBundleMirror.matchingContainerBundle(
-            bundle.path,
-            clientPaths: IrisinWire.clientPaths,
-            containerAppsRoot: containerAppsRoot
-        ) else {
-            return false
-        }
-        guard ContainerBundleMirror.isTrustedDirectory(matched.bundlePath, trustedOwner: trustedOwner),
+                  bundle.path,
+                  clientPaths: IrisinWire.clientPaths,
+                  containerAppsRoot: containerAppsRoot
+              ),
+              ContainerBundleMirror.isTrustedDirectory(matched.bundlePath, trustedOwner: trustedOwner),
               ContainerBundleMirror.isTrustedExecutable(matched.executablePath, trustedOwner: trustedOwner)
         else {
             return false
@@ -188,8 +209,11 @@ public final class DaemonLink: @unchecked Sendable {
     /// arriving early. `descriptor` is the file a job writes into, for the
     /// job that has one (`InstallerJob.repack`); the caller keeps its own.
     public func run(_ job: InstallerJob, descriptor: Int32? = nil) async throws -> JobTranscript {
-        guard try await hello().isPrivileged else {
+        guard try await hello().canInstall else {
             throw IrisinFailure(code: .notPermitted)
+        }
+        if let installer {
+            return try installer.run(job, descriptor: descriptor)
         }
         return try await transport.run(job, descriptor: descriptor)
     }

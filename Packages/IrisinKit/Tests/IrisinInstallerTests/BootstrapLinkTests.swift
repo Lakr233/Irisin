@@ -243,13 +243,13 @@ struct BootstrapLinkTests {
 
     @Test func roothideLinkTextIsTheKernelPath() {
         let layout = BootstrapLayout(kind: .roothide(jbroot: "/private/var/containers/Bundle/Application/.jbroot-0123"))
-        #expect(layout.linkText("/usr/lib/TweakInject") == "/private/var/containers/Bundle/Application/.jbroot-0123/usr/lib/TweakInject")
-        #expect(layout.linkText("/rootfs/etc/hosts") == "/etc/hosts")
-        #expect(layout.linkText("/rootfs") == "/")
-        #expect(layout.linkText("../lib/libz.dylib") == "../lib/libz.dylib")
+        #expect(layout.linkText("/usr/lib/TweakInject", at: "/link") == "/private/var/containers/Bundle/Application/.jbroot-0123/usr/lib/TweakInject")
+        #expect(layout.linkText("/rootfs/etc/hosts", at: "/link") == "/etc/hosts")
+        #expect(layout.linkText("/rootfs", at: "/link") == "/")
+        #expect(layout.linkText("../lib/libz.dylib", at: "/link") == "../lib/libz.dylib")
         #expect(layout.linkedPath("/usr/lib") == "/usr/lib")
         let mounted = BootstrapLayout(kind: .rootless(prefix: "/var/jb"), mount: "/mount")
-        #expect(mounted.linkText("/var/jb/usr/lib") == "/var/jb/usr/lib")
+        #expect(mounted.linkText("/var/jb/usr/lib", at: "/link") == "/var/jb/usr/lib")
         #expect(mounted.linkedPath("/var/jb/usr/lib") == "/mount/usr/lib")
     }
 }

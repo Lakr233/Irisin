@@ -29,6 +29,9 @@ struct MaintainerScripts {
     let forgetPaths: () -> Void
     /// `IRISIN_INSTALLER_*` (`InstallerIdentity`), which dpkg never sets.
     let installerEnvironment: [String: String]
+    /// False where no process can be started: a script the package brought
+    /// is kept in the database, warned about and never run.
+    let isEnabled: Bool
 
     func run(
         _ member: String,
@@ -40,6 +43,10 @@ struct MaintainerScripts {
         do {
             let script = source ?? database.info(identity, member)
             guard FileManager.default.fileExists(atPath: script.path) else { return }
+            guard isEnabled else {
+                emit(.warning(.scriptSkipped(identity: identity, script: member)))
+                return
+            }
             defer { forgetPaths() }
             #if targetEnvironment(simulator)
                 // A simulator process is a Mac process: a package's script would

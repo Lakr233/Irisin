@@ -53,7 +53,7 @@ final class DaemonLinkTests: XCTestCase {
     }
 
     func testDaemonInstallationContainerFallbackRequiresTrustedOwnerValidUUIDAndDaemon() throws {
-        let scratch = URL(fileURLWithPath: ProcessPath.canonical(NSTemporaryDirectory())!)
+        let scratch = try URL(fileURLWithPath: XCTUnwrap(ProcessPath.canonical(NSTemporaryDirectory())))
             .appendingPathComponent("irisin-container-link-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: scratch) }
 
@@ -195,5 +195,76 @@ private final class Collector: @unchecked Sendable {
 
     func append(_ event: InstallerEvent) {
         lock.lock(); storage.append(event); lock.unlock()
+    }
+}
+
+/// Irisin inside another app: no daemon is looked for, and a job runs in
+/// this process against the directory it was given.
+final class ContainedLinkTests: XCTestCase {
+    private var root = ""
+
+    override func setUpWithError() throws {
+        root = try XCTUnwrap(ProcessPath.canonical(NSTemporaryDirectory())) + "/irisin-contained-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(atPath: root)
+    }
+
+    func testIsBoundWithoutAHandshakeAndRunsHere() async throws {
+        let link = DaemonLink(installer: .contained(installRoot: root))
+        XCTAssertEqual(link.backend, .contained(installRoot: root))
+        XCTAssertEqual(link.backend?.canInstall, true)
+        XCTAssertEqual(link.backend?.isPrivileged, false)
+        let transcript = try await link.run(.transaction(.init(
+            install: [],
+            remove: ["missing.package"],
+            statusDigest: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        )))
+        var events: [InstallerEvent] = []
+        for await event in transcript.events {
+            events.append(event)
+        }
+        guard case let .started(started)? = events.first else {
+            return XCTFail("a transcript opens with the start: \(events)")
+        }
+        XCTAssertEqual(started.installRoot, root)
+        guard case .exit? = events.last else {
+            return XCTFail("a transcript ends with the exit status: \(events)")
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root + "/Library/dpkg/lock"))
+    }
+
+    func testAJobThatLeavesTheRootIsRefused() async throws {
+        let link = DaemonLink(installer: .contained(installRoot: root))
+        let status = try await link.run(.respring).collect { _ in }
+        XCTAssertEqual(status, 64)
+    }
+
+    func testPreparingRecordsThisSystemAndFollowsIt() throws {
+        let installer = InProcessInstaller.contained(installRoot: root)
+        let file = root + "/Library/dpkg/status"
+        try installer.prepare(firmware: "16.1", architecture: "iphoneos-arm64e-lite")
+        let first = try String(contentsOfFile: file, encoding: .utf8)
+        XCTAssertTrue(first.contains("Version: 16.1\n"))
+        let other = "Package: example\nStatus: install ok installed\nArchitecture: all\nVersion: 1\n"
+        try (first + "\n" + other).write(toFile: file, atomically: true, encoding: .utf8)
+        try installer.prepare(firmware: "16.2", architecture: "iphoneos-arm64e-lite")
+        let second = try String(contentsOfFile: file, encoding: .utf8)
+        XCTAssertTrue(second.contains("Version: 16.2\n"))
+        XCTAssertFalse(second.contains("Version: 16.1\n"))
+        XCTAssertTrue(second.hasSuffix(other))
+        XCTAssertEqual(second.components(separatedBy: "Package: firmware").count, 2)
+    }
+
+    func testAStatusFileThatDoesNotReadIsNotReplaced() throws {
+        let installer = InProcessInstaller.contained(installRoot: root)
+        let file = URL(fileURLWithPath: root + "/Library/dpkg/status")
+        try installer.prepare(firmware: "16.1", architecture: "iphoneos-arm64e-lite")
+        let unreadable = Data([0x50, 0xFF, 0xFE, 0x0A])
+        try unreadable.write(to: file)
+        XCTAssertThrowsError(try installer.prepare(firmware: "16.2", architecture: "iphoneos-arm64e-lite"))
+        XCTAssertEqual(try Data(contentsOf: file), unreadable)
     }
 }

@@ -15493,6 +15493,348 @@
         }
       }
     },
+    "The %@ script of %@ was skipped. Some features may not work." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تخطي النص البرمجي %1$@ الخاص بالحزمة %2$@. قد لا تعمل بعض الميزات."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@-এর %1$@ স্ক্রিপ্ট এড়িয়ে যাওয়া হয়েছে। কিছু বৈশিষ্ট্য কাজ নাও করতে পারে।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Skript %1$@ von %2$@ wurde übersprungen. Einige Funktionen sind möglicherweise nicht verfügbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The %1$@ script of %2$@ was skipped. Some features may not work."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se omitió el script %1$@ de %2$@. Es posible que algunas funciones no estén disponibles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le script %1$@ de %2$@ a été ignoré. Certaines fonctionnalités peuvent ne pas être disponibles."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ की %1$@ स्क्रिप्ट छोड़ दी गई। हो सकता है कि कुछ सुविधाएँ काम न करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skrip %1$@ dari %2$@ dilewati. Beberapa fitur mungkin tidak berfungsi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo script %1$@ di %2$@ è stato ignorato. Alcune funzioni potrebbero non essere disponibili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ の %1$@ スクリプトはスキップされました。一部の機能が動作しない可能性があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@의 %1$@ 스크립트를 건너뛰었습니다. 일부 기능이 작동하지 않을 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O script %1$@ do pacote %2$@ foi ignorado. Alguns recursos podem não funcionar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сценарий %1$@ пакета %2$@ пропущен. Некоторые функции могут не работать."
+          }
+        },
+        "sw" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hati ya %1$@ ya %2$@ imerukwa. Huenda baadhi ya vipengele visifanye kazi."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ paketinin %1$@ betiği atlandı. Bazı özellikler çalışmayabilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tập lệnh %1$@ của %2$@ đã bị bỏ qua. Một số tính năng có thể không hoạt động."
+          }
+        },
+        "yo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fo síkírípítì %1$@ ti %2$@. Àwọn ẹ̀yà kan lè má ṣiṣẹ́."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已跳过 %2$@ 的 %1$@ 脚本，部分功能可能无法使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過 %2$@ 的 %1$@ 指令碼，部分功能可能無法使用。"
+          }
+        }
+      }
+    },
+    "The app at %@ was installed, but it cannot be added to the home screen." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تثبيت التطبيق الموجود في %@، لكن لا يمكن إضافته إلى الشاشة الرئيسية."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এর অ্যাপটি ইনস্টল হয়েছে, কিন্তু হোম স্ক্রিনে যোগ করা যাবে না।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App unter %@ wurde installiert, kann aber nicht zum Home-Bildschirm hinzugefügt werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app de %@ se instaló, pero no se puede añadir a la pantalla de inicio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app située dans %@ a été installée, mais ne peut pas être ajoutée à l’écran d’accueil."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर मौजूद ऐप इंस्टॉल हो गया, लेकिन इसे होम स्क्रीन पर नहीं जोड़ा जा सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App di %@ telah diinstal, tetapi tidak dapat ditambahkan ke layar utama."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app in %@ è stata installata, ma non può essere aggiunta alla schermata Home."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の App はインストールされましたが、ホーム画面には追加できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 있는 앱이 설치되었지만 홈 화면에 추가할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app em %@ foi instalado, mas não pode ser adicionado à tela de início."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение %@ установлено, но его нельзя добавить на экран «Домой»."
+          }
+        },
+        "sw" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programu iliyo %@ imesakinishwa, lakini haiwezi kuongezwa kwenye skrini ya mwanzo."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konumundaki uygulama yüklendi, ancak ana ekrana eklenemiyor."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng tại %@ đã được cài đặt nhưng không thể thêm vào màn hình chính."
+          }
+        },
+        "yo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ti fi áàpù tó wà ní %@ sórí ẹ̀rọ, ṣùgbọ́n a kò lè fi kún ojú ìbẹ̀rẹ̀."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中的 App 已安装，但无法添加到主屏幕。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中的 App 已安裝，但無法加入主畫面。"
+          }
+        }
+      }
+    },
+    "The background service at %@ was installed, but it cannot be started." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تثبيت خدمة الخلفية الموجودة في %@، لكن لا يمكن بدء تشغيلها."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-এর ব্যাকগ্রাউন্ড পরিষেবা ইনস্টল হয়েছে, কিন্তু চালু করা যাবে না।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Hintergrunddienst unter %@ wurde installiert, kann aber nicht gestartet werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servicio en segundo plano de %@ se instaló, pero no se puede iniciar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service d’arrière-plan situé dans %@ a été installé, mais ne peut pas être démarré."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ पर मौजूद बैकग्राउंड सेवा इंस्टॉल हो गई, लेकिन इसे शुरू नहीं किया जा सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layanan latar belakang di %@ telah diinstal, tetapi tidak dapat dijalankan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il servizio in background in %@ è stato installato, ma non può essere avviato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のバックグラウンドサービスはインストールされましたが、開始できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@에 있는 백그라운드 서비스가 설치되었지만 시작할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O serviço em segundo plano em %@ foi instalado, mas não pode ser iniciado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фоновая служба %@ установлена, но её нельзя запустить."
+          }
+        },
+        "sw" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huduma ya chinichini iliyo %@ imesakinishwa, lakini haiwezi kuanzishwa."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ konumundaki arka plan hizmeti yüklendi, ancak başlatılamıyor."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dịch vụ nền tại %@ đã được cài đặt nhưng không thể khởi động."
+          }
+        },
+        "yo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ti fi iṣẹ́ abẹ́lẹ̀ tó wà ní %@ sórí ẹ̀rọ, ṣùgbọ́n a kò lè bẹ̀rẹ̀ rẹ̀."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中的后台服务已安装，但无法启动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 中的背景服務已安裝，但無法啟動。"
+          }
+        }
+      }
+    },
     "The device does not answer %@." : {
       "comment" : "Refusal in the browser for a call this version does not know; the call's name.",
       "localizations" : {

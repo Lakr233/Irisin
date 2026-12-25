@@ -39,6 +39,8 @@ nonisolated enum PrivilegedBackend {
         switch link.backend {
         case let .daemon(root):
             "irisind · \(root.isEmpty ? "/" : root)"
+        case let .contained(root):
+            root
         case .local:
             String(localized: "You can browse, but not install. Install the Irisin package.")
         case nil:

@@ -18,11 +18,11 @@ final class DaemonTransport: @unchecked Sendable {
         /// No Mach service to look up: `SimulatorDaemon` is the daemon and the
         /// helper, in this process.
         func hello() async throws -> DaemonLink.Backend {
-            .daemon(installRoot: SimulatorDaemon.installRoot)
+            .daemon(installRoot: SimulatorDaemon.installer.installRoot)
         }
 
         func run(_ job: InstallerJob, descriptor: Int32?) async throws -> JobTranscript {
-            try SimulatorDaemon.run(job, descriptor: descriptor)
+            try SimulatorDaemon.installer.run(job, descriptor: descriptor)
         }
 
         func invalidate() {}

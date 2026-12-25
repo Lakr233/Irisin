@@ -26,6 +26,7 @@ final class PackageTransaction {
         recoveryMode: Bool,
         unpacks: Bool,
         installerEnvironment: [String: String],
+        runsScripts: Bool,
         emit: @escaping (InstallerEvent) -> Void
     ) throws {
         database = try PackageDatabase(directory: databaseDirectory)
@@ -40,7 +41,8 @@ final class PackageTransaction {
             ignoreScriptFailures: ignoreScriptFailures,
             selfPackage: selfPackage,
             forgetPaths: { [filesystem] in filesystem.forgetPaths() },
-            installerEnvironment: installerEnvironment
+            installerEnvironment: installerEnvironment,
+            isEnabled: runsScripts
         )
         triggers = Triggers(database: database, scripts: scripts)
         self.recoveryMode = recoveryMode

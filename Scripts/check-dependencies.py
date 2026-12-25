@@ -3,7 +3,8 @@
 
 Guards architectural invariants that the compiler alone does not check:
 - Xcode target dependency boundaries (`irisind` -> IrisinProtocol only;
-  `irisin-install` -> IrisinProtocol + IrisinInstaller only; `IrisinLaunchpad`
+  `irisin-install` -> IrisinProtocol + IrisinInstaller + IrisinSystem only, and
+  nothing else links IrisinSystem, which brings icli; `IrisinLaunchpad`
   -> no third-party UI libraries).
 - Forbidden packages/products (`LNPopupController`, `MachOKit`,
   `AuxiliaryExecute`, `SwiftMath`, `Runestone`, umbrella `Collections`).
@@ -226,10 +227,10 @@ def check_pbxproj(root: Path) -> list[str]:
                     f"got {sorted(dep_products)}"
                 )
         elif target_name == "irisin-install":
-            if set(dep_products) != {"IrisinProtocol", "IrisinInstaller"}:
+            if set(dep_products) != {"IrisinProtocol", "IrisinInstaller", "IrisinSystem"}:
                 errors.append(
                     f"Irisin.xcodeproj/project.pbxproj: target 'irisin-install' must link "
-                    f"IrisinProtocol and IrisinInstaller only, got {sorted(dep_products)}"
+                    f"IrisinProtocol, IrisinInstaller and IrisinSystem only, got {sorted(dep_products)}"
                 )
         elif target_name == "IrisinLaunchpad":
             for dep_id in dep_ids:
@@ -248,6 +249,13 @@ def check_pbxproj(root: Path) -> list[str]:
                             f"Irisin.xcodeproj/project.pbxproj: target 'IrisinLaunchpad' links "
                             f"disallowed remote package '{remote_name}' ({prod_name})"
                         )
+
+        # icli is private API for a root helper: no app, and no framework
+        # another app embeds, may link it
+        if target_name != "irisin-install" and "IrisinSystem" in dep_products:
+            errors.append(
+                f"Irisin.xcodeproj/project.pbxproj: target '{target_name}' must not link IrisinSystem"
+            )
 
         # Verify every build config of every native target sets SWIFT_VERSION = 6.0
         cfg_list_match = re.search(r"\bbuildConfigurationList\s*=\s*([0-9A-F]{24})\b", body)
