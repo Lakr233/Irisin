@@ -16,15 +16,23 @@ import Foundation
 enum AutomaticRefresh {
     private static var loop: Task<Void, Never>?
 
-    /// Starts the minute's look, once per process, after the engines are up.
+    /// Starts the minute's look, after the engines are up. The app does once
+    /// per process.
     static func start() {
         guard loop == nil else { return }
         loop = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(continuousSeconds: 60)
+                guard !Task.isCancelled else { return }
                 check()
             }
         }
+    }
+
+    /// For a copy inside another app, whose interface has closed.
+    static func stop() {
+        loop?.cancel()
+        loop = nil
     }
 
     /// Queues what is older than the setting allows, and says so to the

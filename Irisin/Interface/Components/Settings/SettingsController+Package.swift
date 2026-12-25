@@ -24,34 +24,7 @@ extension SettingsController {
                 }
             ),
             confirmationItem(),
-            SettingsItem(
-                id: "package.translate",
-                icon: "character.bubble",
-                title: String(localized: "Auto Translate"),
-                kind: .toggle,
-                isOn: { AutomaticTranslation.isEnabled },
-                setOn: { [weak self] isOn in
-                    guard isOn else {
-                        AutomaticTranslation.isEnabled = false
-                        return
-                    }
-                    // on only once the device has shown it can: the switch
-                    // goes back until the translator has answered
-                    Task { [weak self] in
-                        if let failure = await SystemTranslator.verify() {
-                            self?.presentNotice(
-                                title: "Unable to Translate",
-                                message: AutomaticTranslation.describe(failure)
-                            )
-                        } else {
-                            AutomaticTranslation.isEnabled = true
-                            AutomaticTranslation.failureWasShown = false
-                        }
-                        self?.dispatchValueUpdate()
-                    }
-                    self?.dispatchValueUpdate()
-                }
-            ),
+            translationItem(),
             SettingsItem(
                 id: "package.systemRemoval",
                 icon: "exclamationmark.shield",
@@ -105,18 +78,52 @@ extension SettingsController {
         )
     }
 
+    /// nil inside another app, which the system's translator does not answer.
+    private func translationItem() -> SettingsItem? {
+        guard !HostEnvironment.isEmbedded else { return nil }
+        return SettingsItem(
+            id: "package.translate",
+            icon: "character.bubble",
+            title: String(localized: "Auto Translate"),
+            kind: .toggle,
+            isOn: { AutomaticTranslation.isEnabled },
+            setOn: { [weak self] isOn in
+                guard isOn else {
+                    AutomaticTranslation.isEnabled = false
+                    return
+                }
+                // on only once the device has shown it can: the switch
+                // goes back until the translator has answered
+                Task { [weak self] in
+                    if let failure = await SystemTranslator.verify() {
+                        self?.presentNotice(
+                            title: "Unable to Translate",
+                            message: AutomaticTranslation.describe(failure)
+                        )
+                    } else {
+                        AutomaticTranslation.isEnabled = true
+                        AutomaticTranslation.failureWasShown = false
+                    }
+                    self?.dispatchValueUpdate()
+                }
+                self?.dispatchValueUpdate()
+            }
+        )
+    }
+
     /// The files the app has fetched and keeps.
     func downloadItems() -> [SettingsItem] {
-        [
-            SettingsItem(
-                id: "package.downloads",
-                icon: "tray.full",
-                title: String(localized: "Downloads Folder"),
-                kind: .disclosure,
-                action: { [weak self] in
-                    self?.openInFila(path: Downloads.shared.workingLocation.path)
-                }
-            ),
+        let folder = SettingsItem(
+            id: "package.downloads",
+            icon: "tray.full",
+            title: String(localized: "Downloads Folder"),
+            kind: .disclosure,
+            action: { [weak self] in
+                self?.openInFila(path: Downloads.shared.workingLocation.path)
+            }
+        )
+        // Fila cannot reach into another app's container
+        return (HostEnvironment.isEmbedded ? [] : [folder]) + [
             SettingsItem(
                 id: "package.clean",
                 icon: "trash",

@@ -12,8 +12,9 @@ import UIKit
 extension SettingsController {
     /// What is done to the system around the app.
     func systemItems() -> [SettingsItem] {
-        [
-            SettingsItem(
+        var items: [SettingsItem] = []
+        if HostActions.rebuildsIcons {
+            items.append(SettingsItem(
                 id: "app.uicache",
                 icon: "square.grid.2x2",
                 title: String(localized: "Rebuild Icons"),
@@ -25,15 +26,17 @@ extension SettingsController {
                     )
                     self?.present(alert, animated: true) {
                         Task { [weak self] in
-                            let outcome = await PrivilegedBackend.runMaintenance(.rebuildIconCache)
+                            let outcome = await HostActions.rebuildIcons()
                             alert.dismiss(animated: true) {
                                 self?.report(outcome, succeeded: "Icons rebuilt", failed: "Unable to Rebuild Icons")
                             }
                         }
                     }
                 }
-            ),
-            SettingsItem(
+            ))
+        }
+        if HostActions.reloadsHomeScreen {
+            items.append(SettingsItem(
                 id: "app.respring",
                 icon: "rays",
                 title: String(localized: "Reload Home Screen"),
@@ -44,11 +47,12 @@ extension SettingsController {
                         message: "The home screen restarts and every open app closes.",
                         confirmTitle: "Reload"
                     ) { [weak self] in
-                        SettingsController.leaveApplication(with: .respring, from: self)
+                        HostActions.reloadHomeScreen(from: self)
                     }
                 }
-            ),
-        ]
+            ))
+        }
+        return items
     }
 
     /// The newest build on GitHub, a pre-release included, opened as a

@@ -60,7 +60,8 @@ public class DepictionView: UIView {
     /// is checked against.
     static func viewClass(of dictionary: [String: Any]) -> DepictionView.Type? {
         let className = (dictionary["class"] as? String) ?? ""
-        return Bundle.main.classNamed("PackageDepiction.\(className)") as? DepictionView.Type
+        // not `Bundle.main.classNamed`: this may be linked into a framework
+        return NSClassFromString("PackageDepiction.\(className)") as? DepictionView.Type
     }
 
     public required init?(

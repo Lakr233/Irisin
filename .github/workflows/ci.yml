@@ -132,6 +132,19 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      # Irisin as a framework for other apps. Scripts/publish-framework.sh
+      # publishes this file before the version is tagged.
+      - name: Build IrisinKit
+        run: make _framework DERIVED_DATA="$DERIVED_DATA" BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+
+      - name: Upload IrisinKit
+        uses: actions/upload-artifact@v4
+        with:
+          name: irisinkit-${{ github.sha }}
+          path: build/Framework/IrisinKit.xcframework.zip
+          if-no-files-found: error
+          retention-days: 30
+
   # Apple TV (tvOS 16+ RootHide): the launchpad, irisind and
   # irisin-install for RootHide on tvOS 16, appletvos-arm64e. Still built
   # with Xcode 26: icli's tvos-iokit-stub.sh retargets the iPhoneOS SDK's

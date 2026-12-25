@@ -34,12 +34,21 @@ nonisolated extension String {
     /// find there; the unapplied initializer is the same call, unremarked.
     init(resolving value: String.LocalizationValue) {
         let resolve = String.init(localized:table:bundle:locale:comment:)
-        self = resolve(value, nil, nil, .current, nil)
+        self = resolve(value, nil, HostEnvironment.strings, HostEnvironment.locale, nil)
     }
 
     /// A dpkg section as the interface spells it: `Terminal_Support` reads
     /// `Terminal Support`. A filter keeps matching on the raw value.
     var sectionDisplayName: String {
         replacingOccurrences(of: "_", with: " ")
+    }
+}
+
+nonisolated extension String {
+    /// `items` as a sentence lists them, in the language of the interface.
+    init(list items: [String]) {
+        let formatter = ListFormatter()
+        formatter.locale = HostEnvironment.locale
+        self = formatter.string(from: items) ?? items.joined(separator: ", ")
     }
 }

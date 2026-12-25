@@ -26,6 +26,9 @@ class TabInterfaceController: UITabBarController {
         let installed = InstalledNavigator()
         let queue = queue
         let search = SearchNavigator()
+        for navigator in [dashboard, repositories, installed, queue, search] {
+            HostInterface.addExit(to: navigator.viewControllers.first)
+        }
 
         if #available(iOS 18.0, *) {
             let searchTab = UISearchTab { _ in search }

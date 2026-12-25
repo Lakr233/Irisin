@@ -464,7 +464,9 @@ struct ShareSheetAnchorTests {
             try expectPointed(pointedPopover(for: nil, over: shown))
 
             ShareSheet.present(["text"], anchor: PopoverAnchor(button(on: stage)), from: stage.page)
-            for _ in 0 ..< 50 where shown.presentedViewController == nil {
+            // the system loads the sheet in its own time: a second was not
+            // always enough on a busy Mac
+            for _ in 0 ..< 500 where shown.presentedViewController == nil {
                 try await Task.sleep(nanoseconds: 20_000_000)
             }
             #expect(stage.page.presentedViewController === modal)

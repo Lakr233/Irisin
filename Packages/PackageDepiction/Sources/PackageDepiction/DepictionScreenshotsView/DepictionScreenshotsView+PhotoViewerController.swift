@@ -103,12 +103,12 @@ extension DepictionScreenshotsView {
             chrome.spacing = 8
             chrome.addArrangedSubview(chromeButton(
                 symbol: "square.and.arrow.up",
-                label: String(localized: "Share"),
+                label: String(localized: "Share", bundle: PackageDepictionStrings.bundle),
                 action: #selector(share)
             ))
             chrome.addArrangedSubview(chromeButton(
                 symbol: "xmark",
-                label: String(localized: "Close"),
+                label: String(localized: "Close", bundle: PackageDepictionStrings.bundle),
                 action: #selector(close)
             ))
             view.addSubview(chrome)

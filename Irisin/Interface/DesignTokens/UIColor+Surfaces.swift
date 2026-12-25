@@ -48,12 +48,12 @@ extension UIColor {
     /// A page's ground one level up in the dark, well below the system's
     /// `#1C1C1E`: just off the black sidebar, and a wide step below the
     /// elevated cards (`#2C2C2E`) on it.
-    private static let elevatedGround = UIColor(hex: 0x111111)
+    private nonisolated static let elevatedGround = UIColor(hex: 0x111111)
 
     /// `light` in light mode; in the dark, black at the base level and
     /// `elevatedGround` above it.
     private static func ground(light: UIColor) -> UIColor {
-        UIColor { trait in
+        UIColor { @Sendable trait in
             guard trait.userInterfaceStyle == .dark else { return light.resolvedColor(with: trait) }
             return trait.userInterfaceLevel == .elevated ? elevatedGround : .black
         }

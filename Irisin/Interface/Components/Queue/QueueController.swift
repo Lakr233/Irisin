@@ -177,7 +177,7 @@ final class QueueController: UIViewController, UITableViewDelegate {
             UIDeferredMenuElement.uncached { [weak self] completion in
                 // nothing to offer beside Cancel Auto Install
                 guard let self, let plan = PackageQueue.shared.plan, !committed,
-                      plan.allowsBootstrapInstall
+                      plan.allowsBootstrapInstall, !HostEnvironment.isEmbedded
                 else { return completion([]) }
                 completion([UIAction(
                     title: String(localized: "Bootstrap Install"),
@@ -301,6 +301,9 @@ final class QueueController: UIViewController, UITableViewDelegate {
             String(localized: "Execute")
         }
         executeButton.tintColor = autoInstall ? .swipeDelete : nil
+        if !autoInstall {
+            HostInterface.adopt(prominent: executeButton)
+        }
         executeButton.isEnabled = stage != .blocked
         let shown = [
             (executeButton, !queued || busy),
@@ -469,8 +472,10 @@ final class QueueController: UIViewController, UITableViewDelegate {
     /// the answer holds all the same.
     private func checkAndCommit(_ plan: ResolutionPlan, bootstrapInstall: Bool) async {
         var bootstrap = bootstrapInstall
-        var withoutDpkg = false
-        if !bootstrap, !QueueInstallChecks.hasDpkg(plan) {
+        // no script runs inside another app, dpkg or not: the packages that
+        // have any are named before the install, and nothing else is asked
+        var withoutDpkg = HostEnvironment.isEmbedded
+        if !bootstrap, !withoutDpkg, !QueueInstallChecks.hasDpkg(plan) {
             switch await askWithoutDpkg(offersBootstrap: plan.allowsBootstrapInstall) {
             case .cancel: return
             case .bootstrapInstall: bootstrap = true
@@ -637,7 +642,7 @@ final class QueueController: UIViewController, UITableViewDelegate {
     /// operation page has a large title and the log and the failed
     /// package's page have none, so the sheet would shrink on every push.
     private func showConsole(_ payload: Installer.OperationPayload) {
-        let console = UINavigationController(rootViewController: OperationController(operation: payload))
+        let console = SheetNavigationController(rootViewController: OperationController(operation: payload))
         console.modalPresentationStyle = traitCollection.userInterfaceIdiom == .pad ? .formSheet : .fullScreen
         committed = false
         stage = .empty

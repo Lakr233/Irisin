@@ -1,0 +1,5 @@
+# What IrisinKit.framework exports: its own module. The packages linked into
+# it stay inside, so an app that links one of them too keeps its own copy.
+_$s9IrisinKit*
+_OBJC_CLASS_$__TtC9IrisinKit*
+_OBJC_METACLASS_$__TtC9IrisinKit*

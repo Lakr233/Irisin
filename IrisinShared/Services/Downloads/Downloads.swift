@@ -80,7 +80,7 @@ final class Downloads {
     }
 
     private nonisolated init() {
-        workingLocation = documentsDirectory.appendingPathComponent("Downloads")
+        workingLocation = HostEnvironment.downloadsDirectory
     }
 
     /// Repoints the completed list at this container and drops every entry

@@ -45,7 +45,7 @@ extension TableView {
     }
 
     fileprivate static var copyAsMarkdownTitle: String {
-        String(localized: "Copy as Markdown", comment: "Menu command that copies the selected table cells as a Markdown table.")
+        String(localized: "Copy as Markdown", bundle: MarkdownViewStrings.bundle, comment: "Menu command that copies the selected table cells as a Markdown table.")
     }
 }
 

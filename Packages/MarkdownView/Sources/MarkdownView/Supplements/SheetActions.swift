@@ -41,11 +41,11 @@ struct SheetMenuActions {
     }
 
     fileprivate static var moreTitle: String {
-        String(localized: "More", comment: "Button that opens a sheet's menu of actions.")
+        String(localized: "More", bundle: MarkdownViewStrings.bundle, comment: "Button that opens a sheet's menu of actions.")
     }
 
     fileprivate static var closeTitle: String {
-        String(localized: "Close", comment: "Menu item that closes a code or table sheet.")
+        String(localized: "Close", bundle: MarkdownViewStrings.bundle, comment: "Menu item that closes a code or table sheet.")
     }
 
     fileprivate var menuSpecs: [(title: String, symbol: String, action: () -> Void)] {

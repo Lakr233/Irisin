@@ -8,6 +8,7 @@
 
 import AptRepository
 import Dog
+import Then
 import UIKit
 
 /// A sources.list line typed piecewise: the address, the suite, and the
@@ -27,7 +28,7 @@ final class RepositoryAddAdvancedController: UITableViewController {
         style: .done,
         target: self,
         action: #selector(confirm)
-    )
+    ).then { HostInterface.adopt(prominent: $0) }
 
     private lazy var dataSource = EditableTableDiffableDataSource<Section, Section>(
         tableView: tableView

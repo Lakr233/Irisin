@@ -89,6 +89,7 @@ DEB_VERIFIER        := $(ROOT_DIR)/Scripts/verify-deb.sh
 APPLETV_PACKAGER    := $(ROOT_DIR)/Scripts/package-appletv-deb.sh
 WEBUI_BUILDER       := $(ROOT_DIR)/Scripts/build-webui.sh
 APPLETV_VERIFIER    := $(ROOT_DIR)/Scripts/verify-appletv-deb.sh
+FRAMEWORK_PACKAGER  := $(ROOT_DIR)/Scripts/package-framework.sh
 FLOOR_AUDIT         := $(ROOT_DIR)/Scripts/audit-ios-floor.sh
 FLOOR_IMPORTS       := $(ROOT_DIR)/Scripts/check-floor-imports.py
 VERSION_APPLIER    := $(ROOT_DIR)/Scripts/apply-version.sh
@@ -131,7 +132,7 @@ endif
 
 .PHONY: all help print-version print-build-number print-deb-path print-flavor \
 	set-version check harness test build compile sim _build-ios _package-deb \
-	_packages deb deb-roothide deb-rootless deb-all webui build-appletv deb-appletv \
+	_packages framework _framework deb deb-roothide deb-rootless deb-all webui build-appletv deb-appletv \
 	_package-appletv sim-appletv sim-vision install clean
 
 all: deb-all
@@ -146,6 +147,7 @@ help:
 	@echo "  sim         Build Debug and launch the app on the booted simulator"
 	@echo "  deb         Build, ad-hoc sign, package, and verify the .deb for FLAVOR (default roothide)"
 	@echo "  deb-all     Package both the roothide and the rootless .deb"
+	@echo "  framework   Build IrisinKit.xcframework, Irisin for another iOS app to present"
 	@echo "  webui       Build the browser page in WebUI/ into WebUI/dist (pnpm; the app's Build Web UI phase does the same)"
 	@echo "  build-appletv  Build the launchpad, irisind and irisin-install for tvOS (needs Xcode's tvOS platform)"
 	@echo "  deb-appletv    Package and verify the Apple TV .deb (RootHide, appletvos-arm64e)"
@@ -187,7 +189,7 @@ check:
 	done
 	@test -f "$(CONTROL_TEMPLATE)" || { echo "error: Debian control template is missing" >&2; exit 66; }
 	@test -f "$(PACKAGE_DIR)/Package.swift" || { echo "error: Packages/IrisinKit/Package.swift is missing" >&2; exit 66; }
-	@for script in "$(DEB_PACKAGER)" "$(DEB_VERIFIER)" "$(APPLETV_PACKAGER)" "$(APPLETV_VERIFIER)" "$(WEBUI_BUILDER)" "$(FLOOR_AUDIT)" "$(FLOOR_IMPORTS)" "$(VERSION_APPLIER)" "$(XCODEBUILD_WRAPPER)" "$(ROOT_DIR)/Scripts/check-run-xcodebuild.sh" "$(DEVICE_INSTALLER)"; do \
+	@for script in "$(DEB_PACKAGER)" "$(DEB_VERIFIER)" "$(APPLETV_PACKAGER)" "$(APPLETV_VERIFIER)" "$(WEBUI_BUILDER)" "$(FRAMEWORK_PACKAGER)" "$(ROOT_DIR)/Scripts/embed-package-resources.sh" "$(FLOOR_AUDIT)" "$(FLOOR_IMPORTS)" "$(VERSION_APPLIER)" "$(XCODEBUILD_WRAPPER)" "$(ROOT_DIR)/Scripts/check-run-xcodebuild.sh" "$(DEVICE_INSTALLER)"; do \
 		test -x "$$script" || { echo "error: $$script is not executable" >&2; exit 66; }; \
 	done
 	@"$(ROOT_DIR)/Scripts/check-run-xcodebuild.sh"
@@ -210,39 +212,43 @@ check:
 	@objver="$$(sed -n 's/^[[:space:]]*objectVersion = \([0-9]*\);.*/\1/p' "$(PROJECT)/project.pbxproj")"; \
 		[[ "$$objver" == "$(PROJECT_OBJECT_VERSION)" ]] || { echo "error: project.pbxproj objectVersion must stay $(PROJECT_OBJECT_VERSION) so Xcode 16+ can read it, got '$$objver' (newer Xcode rewrites it on save)" >&2; exit 65; }
 	@if (( $$(cut -d. -f1 <<<"$(MINIMUM_IOS_VERSION)") < 16 )); then \
-		hits="$$(grep -rnE 'XPC_(TYPE|ERROR)_[A-Z]|XPC_ARRAY_APPEND' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" || true)"; \
+		hits="$$(grep -rnE 'XPC_(TYPE|ERROR)_[A-Z]|XPC_ARRAY_APPEND' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" || true)"; \
 		if [[ -n "$$hits" ]]; then \
 			echo "error: XPC SDK macros named in Swift link libswiftXPC.dylib, which iOS $(MINIMUM_IOS_VERSION) does not have; use IrisinXPC:" >&2; \
 			echo "$$hits" >&2; \
 			exit 65; \
 		fi; \
 	fi
-	@grep -rnE 'posix_spawn' --include='*.swift' --exclude-dir=.build "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(ROOT_DIR)/Packages" \
+	@grep -rnE 'posix_spawn' --include='*.swift' --exclude-dir=.build "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(ROOT_DIR)/Packages" \
 		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
 		| grep -vF "$(PACKAGE_DIR)/Sources/IrisinProtocol/Process/ProcessSpawn.swift:" \
 		&& { echo "error: a process is started with ProcessSpawn, whose CIrisinSpawn declarations reach libSystem's posix_spawn where the AppleTVOS SDK marks it unavailable; no posix_spawn call anywhere else" >&2; exit 65; } || true
-	@grep -rnE 'setuid\(|posix_spawnattr_set_persona|exec-root|giveMeRoot' --include='*.swift' --include='*.m' --include='*.h' --include='*.c' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
+	@grep -rnE 'setuid\(|posix_spawnattr_set_persona|exec-root|giveMeRoot' --include='*.swift' --include='*.m' --include='*.h' --include='*.c' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
 		&& { echo "error: the app must never raise privilege, and nothing it links may offer a way to; privileged work goes through irisind" >&2; exit 65; } || true
-	@grep -rnE 'NSLocalizedString\(|"[A-Z][A-Z0-9]*(_[A-Z0-9]+)+"' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+	@grep -rnE 'NSLocalizedString\(|"[A-Z][A-Z0-9]*(_[A-Z0-9]+)+"' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
 		&& { echo "error: user-facing text is a String.LocalizationValue spelled out in English (\"Delete All Downloads\"), never NSLocalizedString or a SHOUTING_KEY" >&2; exit 65; } || true
-	@grep -rnE 'numberOfRowsInSection|numberOfItemsInSection|\.reloadData\(\)|(UITableView|UICollectionView)DataSource($$|[^A-Za-z])' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+	@grep -rnE 'numberOfRowsInSection|numberOfItemsInSection|\.reloadData\(\)|(UITableView|UICollectionView)DataSource($$|[^A-Za-z])' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
 		&& { echo "error: every list is a diffable data source (UITableViewDiffableDataSource / UICollectionViewDiffableDataSource) applying snapshots; no classic data source protocol, no reloadData()" >&2; exit 65; } || true
-	@grep -rnE '(^|[^A-Za-z])(performBatchUpdates\(|beginUpdates\(\)|endUpdates\(\)|(reconfigure|reload|insert|delete)Rows\(|moveRow\()' --include='*.swift' --exclude-dir=.build "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/Packages" \
+	@grep -rnE '(^|[^A-Za-z])(performBatchUpdates\(|beginUpdates\(\)|endUpdates\(\)|(reconfigure|reload|insert|delete)Rows\(|moveRow\()' --include='*.swift' --exclude-dir=.build "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/Packages" \
 		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
 		&& { echo "error: a list whose data source is diffable changes by snapshot alone; iOS 16 throws from the view's own mutation calls (performBatchUpdates, beginUpdates, reconfigureRows), an empty batch included. Measure rows again with snapshot.reconfigureItems" >&2; exit 65; } || true
-	@grep -rnE '[sS]ystemFont\(ofSize:|UIFont\(name:|UIFont\(descriptor:|preferredFont\(forTextStyle:|withDesign\(|weight: \.(ultraLight|thin|light|medium|bold|heavy|black)|UIColor\((hex|red|white|hue|named):|\.system(Red|Green|Blue|Orange|Yellow|Pink|Purple|Teal|Indigo|Mint|Cyan|Brown|Gray[2-6]?|Background|GroupedBackground)([^A-Za-z0-9]|$$)|(Color|color)(:| =|\() *\.(white|black|gray|lightGray|darkGray|red|green|blue|cyan|yellow|magenta|orange|purple|brown)([^A-Za-z0-9]|$$)|UIColor\.(white|black|gray|lightGray|darkGray|red|green|blue|cyan|yellow|magenta|orange|purple|brown)([^A-Za-z0-9]|$$)' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+	@grep -rnE '[sS]ystemFont\(ofSize:|UIFont\(name:|UIFont\(descriptor:|preferredFont\(forTextStyle:|withDesign\(|weight: \.(ultraLight|thin|light|medium|bold|heavy|black)|UIColor\((hex|red|white|hue|named):|\.system(Red|Green|Blue|Orange|Yellow|Pink|Purple|Teal|Indigo|Mint|Cyan|Brown|Gray[2-6]?|Background|GroupedBackground)([^A-Za-z0-9]|$$)|(Color|color)(:| =|\() *\.(white|black|gray|lightGray|darkGray|red|green|blue|cyan|yellow|magenta|orange|purple|brown)([^A-Za-z0-9]|$$)|UIColor\.(white|black|gray|lightGray|darkGray|red|green|blue|cyan|yellow|magenta|orange|purple|brown)([^A-Za-z0-9]|$$)' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
 		| grep -vE '/Interface/DesignTokens/' \
 		&& { echo "error: fonts and colors are design tokens (UIFont.rounded(.body), UIColor.swipeDelete) from Interface/DesignTokens/; no literal size, weight, color or asset colour at a call site" >&2; exit 65; } || true
+	@# A dynamic color's provider runs on whichever thread asks (DynamicColorTests).
+	@grep -rnE '(UIColor|self\.init)[[:space:]]*\{[[:space:]]*(\$$0|\(\$$0|[a-z_]+ in)|dynamicProvider:[[:space:]]*\{[[:space:]]*([^@[:space:]]|$$)' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		&& { echo "error: a dynamic color's provider is { @Sendable trait in … }: iOS 26 calls it off the main thread, where a main-actor closure ends the app" >&2; exit 65; } || true
 	@# The launchpad links nothing third-party, and the code it shares with
 	@# the app may not reach for the app's UI libraries either.
 	@grep -rnE '^import (SnapKit|Then|SPIndicator|AlertController|SDWebImage|OrderedCollections|LitextAnimation|PackageDepiction)$$' --include='*.swift' "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
 		&& { echo "error: IrisinShared/ and IrisinLaunchpad/ import no third-party or UI library: the launchpad links none (AGENTS.md)" >&2; exit 65; } || true
 	@# Menus are UIMenu, never UIAlertController(.actionSheet).
-	@grep -rnE 'preferredStyle:[[:space:]]*\.actionSheet' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+	@grep -rnE 'preferredStyle:[[:space:]]*\.actionSheet' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
 		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
 		&& { echo "error: menus use UIMenu, not UIAlertController with preferredStyle: .actionSheet" >&2; exit 65; } || true
 	@# iOS 27 marks dismiss(animated:) NS_SWIFT_DISABLE_ASYNC; use dismissFinishing(animated:).
-	@grep -rnE 'await([[:space:]]+|[^;]*\.)dismiss\(animated:' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+	@grep -rnE 'await([[:space:]]+|[^;]*\.)dismiss\(animated:' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
 		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
 		&& { echo "error: do not await dismiss(animated:); use dismissFinishing(animated:)" >&2; exit 65; } || true
 	@# Maintainer scripts run as root: never mkdir -p (leaves parent dirs root-owned),
@@ -257,7 +263,7 @@ check:
 	@# No uikittools/launchctl dependencies and no home-screen tool spawns in Swift.
 	@grep -rnE 'uikittools|launchctl' "$(ROOT_DIR)"/Packaging/*/control \
 		&& { echo "error: Packaging/*/control must not reference uikittools or launchctl" >&2; exit 65; } || true
-	@grep -rnE '"(uicache|sbreload|killall)"' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
+	@grep -rnE '"(uicache|sbreload|killall)"' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
 		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
 		&& { echo "error: do not spawn uicache, sbreload, or killall; use IcliKit / kill(2) through irisin-install" >&2; exit 65; } || true
 	@# Colors live in Interface/DesignTokens/ only, never in asset catalog colorsets.
@@ -275,7 +281,7 @@ check:
 		| grep -vF "$(ROOT_DIR)/IrisinShared/Services/Common/AptRepositoryBootstrap.swift:" \
 		&& { echo "error: main-actor services must not use NSLock, OSAllocatedUnfairLock, os_unfair_lock, DispatchQueue, or actor" >&2; exit 65; } || true
 	@# No hardcoded install prefix literals in Swift outside bootstrap/layout/simulator files.
-	@grep -rnE '"/var/jb|"/private/preboot' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
+	@grep -rnE '"/var/jb|"/private/preboot' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" "$(ROOT_DIR)/IrisinDaemon" "$(ROOT_DIR)/IrisinInstall" "$(ROOT_DIR)/IrisinCLI" "$(PACKAGE_DIR)/Sources" \
 		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
 		| grep -vE '/(JailbreakRoot|BootstrapLayout|SimulatorDaemon|BootstrapSupport)\.swift:' \
 		&& { echo "error: do not hardcode /var/jb or /private/preboot in Swift; derive the root via BootstrapLayout/JailbreakRoot" >&2; exit 65; } || true
@@ -288,7 +294,7 @@ check:
 		&& { echo "error: the share sheet is ShareSheet.present(_:anchor:from:), which always gives the iPad's popover somewhere to point; no UIActivityViewController, .init(activityItems: or popover presentation controller at a call site. Packages/ is not searched: PackageDepiction's PhotoViewerController cannot reach it and points its own sheet at the button that was tapped" >&2; exit 65; } || true
 	@plutil -lint "$(ENTITLEMENTS)" "$(LAUNCHPAD_ENTITLEMENTS)" "$(DAEMON_ENTITLEMENTS)" "$(HELPER_ENTITLEMENTS)" "$(CLI_ENTITLEMENTS)" "$(LAUNCH_DAEMON)" "$(INFO_PLIST_SUPPLEMENT)"
 	@targets="$$(xcodebuild -project "$(PROJECT)" -list)" || exit $$?; \
-	for target in Irisin IrisinLaunchpad irisind irisin-install irisin-cli IrisinUnitTest; do \
+	for target in Irisin IrisinLaunchpad irisind irisin-install irisin-cli IrisinUnitTest IrisinKit IrisinKitExampleApp IrisinKitTest; do \
 		grep -Eq "^[[:space:]]*$$target[[:space:]]*$$" <<<"$$targets" \
 			|| { echo "error: missing Xcode target $$target" >&2; exit 65; }; \
 	done
@@ -326,6 +332,7 @@ check:
 	@"$(ROOT_DIR)/Scripts/check-accessibility.py" \
 		"$(ROOT_DIR)/Irisin" \
 		"$(ROOT_DIR)/IrisinShared" \
+		"$(ROOT_DIR)/IrisinFramework" \
 		"$(ROOT_DIR)/IrisinLaunchpad" \
 		"$(PACKAGE_DIR)/Sources" \
 		"$(ROOT_DIR)/Packages/AptRepository/Sources" \
@@ -339,6 +346,7 @@ check:
 	@"$(ROOT_DIR)/Scripts/check-stale-strings.py" \
 		"$(ROOT_DIR)/Irisin" \
 		"$(ROOT_DIR)/IrisinShared" \
+		"$(ROOT_DIR)/IrisinFramework" \
 		"$(ROOT_DIR)/IrisinLaunchpad" \
 		"$(ROOT_DIR)/IrisinDaemon" \
 		"$(ROOT_DIR)/IrisinInstall" \
@@ -548,6 +556,25 @@ deb-all: build
 _packages:
 	@$(MAKE) --no-print-directory _package-deb FLAVOR=roothide
 	@$(MAKE) --no-print-directory _package-deb FLAVOR=rootless
+
+# IrisinKit, the same interface and installer as a framework for another iOS
+# app (Documentation/IrisinKit.md): both slices in Release, as
+# build/Framework/IrisinKit.xcframework and its zip.
+framework: check
+	@$(MAKE) --no-print-directory _framework
+
+_framework:
+	@for destination in "iOS" "iOS Simulator"; do \
+		XCBUILD_LABEL="framework-$${destination// /-}" $(XCODEBUILD) \
+			-xcconfig "$(SIZE_CONFIG)" \
+			-configuration Release \
+			-scheme IrisinKit \
+			-destination "generic/platform=$$destination" \
+			build || exit $$?; \
+	done
+	"$(FLOOR_AUDIT)" "$(MINIMUM_IOS_VERSION)" "$(DERIVED_DATA)/Build/Products/Release-iphoneos/IrisinKit.framework"
+	"$(FLOOR_IMPORTS)" --floor "$(MINIMUM_IOS_VERSION)" "$(ROOT_DIR)/Scripts/floor-imports.txt" "$(DERIVED_DATA)/Build/Products/Release-iphoneos/IrisinKit.framework"
+	@"$(FRAMEWORK_PACKAGER)" "$(DERIVED_DATA)/Build/Products" "$(ROOT_DIR)/build/Framework" "$(APP_VERSION)"
 
 # Build for FLAVOR and install it on the device behind `iproxy $(DEVICE_PORT) 22`.
 # The package's own postinst boots the daemon and registers the app through

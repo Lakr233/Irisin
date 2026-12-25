@@ -63,7 +63,7 @@ final class LicenseController: UITableViewController {
         navigationItem.backButtonDisplayMode = .minimal
         view.backgroundColor = .groupedBackground
 
-        if let url = Bundle.main.url(forResource: "Licenses", withExtension: "json"),
+        if let url = HostEnvironment.resources.url(forResource: "Licenses", withExtension: "json"),
            let data = try? Data(contentsOf: url),
            let decoded = try? JSONDecoder().decode([LicenseEntry].self, from: data)
         {

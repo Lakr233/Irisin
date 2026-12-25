@@ -14,13 +14,14 @@ import IrisinProtocol
 /// rootless (Dopamine): `/var/jb` via libroot.dylib, else that path as fallback.
 /// roothide: randomized path, read from libroothide through the `.jbroot` symlink roothide keeps beside the app.
 /// simulator: the directory `SimulatorDaemon` installs into, spelled rootless.
+/// embedded: the directory the app around it named, spelled from `/`.
 nonisolated enum JailbreakRoot {
     #if targetEnvironment(simulator)
-        static let prefix = DaemonLink.simulatedInstallRoot
+        static let prefix = HostEnvironment.installRoot ?? DaemonLink.simulatedInstallRoot
         static let isRoothide = false
     #else
-        static let prefix = libraryRoot.prefix
-        static let isRoothide = libraryRoot.isRoothide
+        static let prefix = HostEnvironment.installRoot ?? libraryRoot.prefix
+        static let isRoothide = HostEnvironment.installRoot == nil && libraryRoot.isRoothide
     #endif
 
     /// libroot defines the rootfs prefix as empty on Dopamine and `/rootfs`
@@ -91,9 +92,10 @@ nonisolated enum JailbreakRoot {
 
     /// A path as a package and dpkg's lists spell it, where a syscall finds
     /// it: under the prefix the path already carries on rootless, under the
-    /// jbroot on roothide, whose lists are written from inside the vroot.
+    /// jbroot on roothide, whose lists are written from inside the vroot, and
+    /// under the install root of a copy inside another app.
     static func diskPath(ofListed path: String) -> String {
-        guard !isRoothide else { return installedPath(path) }
+        guard !isRoothide, HostEnvironment.installRoot == nil else { return installedPath(path) }
         let rootless = "/var/jb"
         guard path == rootless || path.hasPrefix(rootless + "/") else { return path }
         return installedPath(String(path.dropFirst(rootless.count)))

@@ -67,14 +67,14 @@ class RepositoryAddController: UITableViewController {
         style: .done,
         target: self,
         action: #selector(confirm)
-    )
+    ).then { HostInterface.adopt(prominent: $0) }
 
     /// In Add's place once a row has registered its source.
     private lazy var doneButton = UIBarButtonItem(
         barButtonSystemItem: .done,
         target: self,
         action: #selector(close)
-    )
+    ).then { HostInterface.adopt(prominent: $0) }
 
     /// Beside Add: a repository list or a repository this app exported.
     private lazy var importButton = UIBarButtonItem(

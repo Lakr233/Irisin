@@ -1,5 +1,5 @@
 //
-//  AppDelegate+Indicator.swift
+//  RepositoryUpdateIndicator.swift
 //  Irisin
 //
 //  Created by Lakr Aream on 2021/8/10.
@@ -12,9 +12,13 @@ import Dog
 import Foundation
 import SPIndicator
 
-extension AppDelegate {
-    func observeRepositoryUpdates() {
-        repositoryUpdateSubscription = NotificationCenter.default.publisher(for: RepositoryCenter.metadataUpdate)
+/// The toasts a repository refresh ends with, for as long as this is kept:
+/// one for each repository that failed and one once the queue is empty.
+final class RepositoryUpdateIndicator {
+    private var subscription: AnyCancellable?
+
+    func start() {
+        subscription = NotificationCenter.default.publisher(for: RepositoryCenter.metadataUpdate)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] notification in self?.popIndicator(for: notification) }
     }
@@ -26,7 +30,7 @@ extension AppDelegate {
         }
         if object.complete, !object.success,
            let failedRepoName = RepositoryCenter.default
-           .obtainImmutableRepository(withUrl: object.repository)?.nickName
+               .obtainImmutableRepository(withUrl: object.repository)?.nickName
         {
             SPIndicator.present(
                 title: String(localized: "Repository update failed"),

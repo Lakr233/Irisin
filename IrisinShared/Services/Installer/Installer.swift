@@ -275,6 +275,12 @@ final class Installer {
             level: .info
         )
 
+        do {
+            try await HostEnvironment.transactionWillBegin(operation.transaction)
+        } catch {
+            return (.failed(error.localizedDescription), false)
+        }
+
         if PrivilegedBackend.backend?.canInstall == true {
             // without one, the refusal that follows says it all
             monitor.append(PrivilegedBackend.localizedStatus)
@@ -302,6 +308,8 @@ final class Installer {
             configured.contains($0.identity + " " + ($0.latestVersion ?? ""))
         }
         await PackageCenter.default.reloadLocalPackages(installedFrom: sources)
+
+        await HostEnvironment.transactionDidEnd(operation.transaction, succeeded: status == 0)
 
         let changedTweaks = await TweakInjection.read() != tweaks
         return (.init(status: status, failure: monitor.failure), changedTweaks)

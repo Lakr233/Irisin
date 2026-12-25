@@ -8,6 +8,7 @@
 
 import AptRepository
 import Combine
+import Then
 import UIKit
 
 class UpdateController: UIViewController, UITableViewDelegate {
@@ -47,7 +48,7 @@ class UpdateController: UIViewController, UITableViewDelegate {
         style: .done,
         target: self,
         action: #selector(updateAll)
-    )
+    ).then { HostInterface.adopt(prominent: $0) }
     /// Stands in for Update All once the queue has every update the page
     /// lists: the sheet would change nothing, and the queue is where the
     /// user was going.
@@ -56,7 +57,7 @@ class UpdateController: UIViewController, UITableViewDelegate {
         style: .done,
         target: self,
         action: #selector(openQueue)
-    )
+    ).then { HostInterface.adopt(prominent: $0) }
 
     init(notificationCenter: NotificationCenter = .default) {
         self.notificationCenter = notificationCenter

@@ -22,6 +22,10 @@ Guards architectural invariants that the compiler alone does not check:
   `DISABLE_TWEAKS`, `Umask`, and `UserName`.
 - `Configuration/*.xcconfig` preserves required release and build invariants.
 - No Swift file imports the umbrella `Collections` module (`import Collections`).
+- `Irisin/` and `IrisinShared/`, which `IrisinKit` compiles too, reach a bundle
+  through `HostEnvironment`: `Bundle.main` and a bare `UIImage(named:)` are
+  another app's there. Each prominent bar button passes through
+  `HostInterface.adopt(prominent:)`, or iOS 26 fills it with that app's tint.
 
 Usage: check-dependencies.py <repository root>
 """
@@ -90,9 +94,30 @@ TRANSLATION_FORBIDDEN_ENTITLEMENTS = (
     "irisin-install.entitlements",
 )
 
+# Files that mean the process's own bundle: what the framework does not
+# compile, and what asks about the app itself (its icon, its usage strings,
+# its registration, the bootstrap it was installed by).
+MAIN_BUNDLE_FILES = {
+    "Irisin/main.swift",
+    "Irisin/Extension/UIViewController+Alert.swift",
+    "Irisin/Services/Privilege/OperationConfirmation.swift",
+    "IrisinShared/Application/AppEnvironment.swift",
+    "IrisinShared/Application/AppPaths.swift",
+    "IrisinShared/Application/HostEnvironment.swift",
+    "IrisinShared/Services/Common/CellularPolicy.swift",
+    "IrisinShared/Services/Common/JailbreakRoot.swift",
+    "IrisinShared/Services/Common/PackagedArchitecture.swift",
+    "IrisinShared/Services/PackageQueue/PackageQueue.swift",
+    "IrisinShared/Services/Privilege/OwnRegistration.swift",
+    "IrisinShared/Services/WebManagement/WebCalls.swift",
+    "IrisinShared/Services/WebManagement/WebManagement.swift",
+}
+
 SWIFT_SOURCE_ROOTS = (
     "Irisin",
     "IrisinShared",
+    "IrisinFramework",
+    "IrisinKitExampleApp",
     "IrisinLaunchpad",
     "IrisinDaemon",
     "IrisinInstall",
@@ -271,7 +296,7 @@ def check_pbxproj(root: Path) -> list[str]:
                         f"has SWIFT_VERSION = {swift_ver!r}, expected '6.0'"
                     )
 
-    for required in ("irisind", "irisin-install", "IrisinLaunchpad", "Irisin"):
+    for required in ("irisind", "irisin-install", "IrisinLaunchpad", "Irisin", "IrisinKit"):
         if required not in seen_targets:
             errors.append(f"Irisin.xcodeproj/project.pbxproj: expected target '{required}' not found")
 
@@ -528,6 +553,29 @@ def check_no_dangling_doc_refs(root: Path) -> list[str]:
     return errors
 
 
+def check_embeddable_sources(root: Path) -> list[str]:
+    errors: list[str] = []
+    for directory in ("Irisin", "IrisinShared"):
+        for path in sorted((root / directory).rglob("*.swift")):
+            rel = path.relative_to(root).as_posix()
+            if rel in MAIN_BUNDLE_FILES:
+                continue
+            stripped = strip_swift_comments(path.read_text(encoding="utf-8"))
+            for lineno, line in enumerate(stripped.splitlines(), start=1):
+                if "Bundle.main" in line:
+                    errors.append(f"{rel}:{lineno}: Bundle.main is another app's inside IrisinKit; use HostEnvironment.resources")
+                if re.search(r"UIImage\(named: \"[^\"]*\"\)", line):
+                    errors.append(f"{rel}:{lineno}: UIImage(named:) looks in the main bundle; add `in: HostEnvironment.resources`")
+            prominent = len(re.findall(r"\bstyle(?:: | = )\.(?:done|prominent)\b|ystemItem: \.done\b", stripped))
+            adopted = stripped.count("HostInterface.adopt(prominent:")
+            if prominent != adopted:
+                errors.append(
+                    f"{rel}: {prominent} prominent bar button(s) and {adopted} HostInterface.adopt(prominent:) call(s); "
+                    "each needs its own, or it takes another app's tint inside IrisinKit"
+                )
+    return errors
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
         print("usage: check-dependencies.py <repository root>", file=sys.stderr)
@@ -543,6 +591,7 @@ def main(argv: list[str]) -> int:
         + check_no_umbrella_collections_import(root)
         + check_resolver_no_subscript_force_unwrap(root)
         + check_no_dangling_doc_refs(root)
+        + check_embeddable_sources(root)
     )
     for err in errors:
         print(f"error: {err}", file=sys.stderr)

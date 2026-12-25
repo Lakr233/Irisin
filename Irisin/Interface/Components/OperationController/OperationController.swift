@@ -335,7 +335,7 @@ final class OperationController: UIViewController, UITableViewDelegate {
             let done = states.filter { $0.status == .done }.count
             let incomplete = states.filter { $0.status == .incomplete }.count
             let notStarted = states.filter { $0.status == .notStarted }.count
-            content.text = ListFormatter.localizedString(byJoining: [
+            content.text = String(list: [
                 done > 0 ? String(localized: "\(done) completed") : nil,
                 String(localized: "\(failed) failed"),
                 incomplete > 0 ? String(localized: "\(incomplete) not set up") : nil,
@@ -396,7 +396,9 @@ final class OperationController: UIViewController, UITableViewDelegate {
     /// The monitor's, but a sheet whose earlier run changed the tweaks
     /// still has them to load when this one changed none.
     private func ending(of monitor: OperationMonitor) -> OperationMonitor.Ending {
-        monitor.ending == .close && followsTweakChange ? .reloadHomeScreen : monitor.ending
+        let ending = monitor.ending == .close && followsTweakChange ? .reloadHomeScreen : monitor.ending
+        // nothing to offer where nobody reloads it
+        return ending == .reloadHomeScreen && !HostActions.reloadsHomeScreen ? .close : ending
     }
 
     private func refreshVisibleRows() {

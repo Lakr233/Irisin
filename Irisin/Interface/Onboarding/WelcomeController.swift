@@ -55,7 +55,7 @@ class WelcomeController: UIViewController {
     }
 
     private static func navigator(rootedAt controller: UIViewController) -> UINavigationController {
-        UINavigationController(rootViewController: controller).then {
+        SheetNavigationController(rootViewController: controller).then {
             // the first page has no title; the pages after it title it large
             $0.navigationBar.prefersLargeTitles = true
             $0.view.backgroundColor = WelcomeStyle.background

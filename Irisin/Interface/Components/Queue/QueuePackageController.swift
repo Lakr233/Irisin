@@ -101,7 +101,7 @@ final class QueuePackageController: UIViewController, UITableViewDelegate {
             guard let inspection else { return nil }
             switch section {
             case .files where inspection.otherOwned > 0:
-                let owners = ListFormatter.localizedString(byJoining: inspection.otherOwners)
+                let owners = String(list: inspection.otherOwners)
                 return String(localized: "\(inspection.otherOwned) of the replaced files belong to \(owners).")
             case .scripts where !inspection.scripts.isEmpty:
                 return String(localized: "The scripts run as root, in this order.")

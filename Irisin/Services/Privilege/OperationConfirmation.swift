@@ -49,8 +49,10 @@ enum OperationConfirmation {
     }
 
     /// nil on a device with no passcode: there is no owner to ask, and the
-    /// setting has no row.
+    /// setting has no row. nil too inside an app that does not say why it
+    /// uses Face ID, which iOS ends for asking.
     static var method: Method? {
+        guard Bundle.main.object(forInfoDictionaryKey: "NSFaceIDUsageDescription") != nil else { return nil }
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { return nil }

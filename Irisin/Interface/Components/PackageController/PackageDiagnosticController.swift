@@ -254,7 +254,7 @@ final class PackageDiagnosticController: UIViewController, UITableViewDelegate {
             }
             let sheet = navigationController ?? self
             guard let host = sheet.presentingViewController else { return }
-            let console = UINavigationController(rootViewController: OperationController(operation: payload))
+            let console = SheetNavigationController(rootViewController: OperationController(operation: payload))
             console.modalPresentationStyle = traitCollection.userInterfaceIdiom == .pad ? .formSheet : .fullScreen
             await sheet.dismissFinishing(animated: true)
             guard host.view.window != nil else { return }

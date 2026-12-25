@@ -8,7 +8,6 @@
 
 import AptRepository
 import Combine
-import IrisinProtocol
 import SnapKit
 import Then
 import UIKit
@@ -78,26 +77,7 @@ class SettingsController: UITableViewController {
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis"),
-            menu: UIMenu(children: [
-                UIAction(
-                    title: String(localized: "Welcome Page"),
-                    image: UIImage(systemName: "hand.wave")
-                ) { [weak self] _ in
-                    self?.present(WelcomeController.makeNavigator(), animated: true)
-                },
-                UIAction(
-                    title: String(localized: "System Settings"),
-                    image: UIImage(systemName: "gear")
-                ) { _ in
-                    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-                    UIApplication.shared.open(url)
-                },
-                UIAction(
-                    title: String(localized: "Get Test Update"),
-                    image: UIImage(systemName: "shippingbox")
-                ) { [weak self] _ in
-                    self?.getTestUpdate()
-                },
+            menu: UIMenu(children: applicationActions() + [
                 // below a divider: the files this app hands out
                 UIMenu(options: .displayInline, children: [
                     ExportFile.menu(from: self) { [weak self] in
@@ -159,6 +139,32 @@ class SettingsController: UITableViewController {
         .store(in: &subscriptions)
     }
 
+    /// What is the app's own, and not for a copy inside another app.
+    private func applicationActions() -> [UIMenuElement] {
+        guard !HostEnvironment.isEmbedded else { return [] }
+        return [
+            UIAction(
+                title: String(localized: "Welcome Page"),
+                image: UIImage(systemName: "hand.wave")
+            ) { [weak self] _ in
+                self?.present(WelcomeController.makeNavigator(), animated: true)
+            },
+            UIAction(
+                title: String(localized: "System Settings"),
+                image: UIImage(systemName: "gear")
+            ) { _ in
+                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                UIApplication.shared.open(url)
+            },
+            UIAction(
+                title: String(localized: "Get Test Update"),
+                image: UIImage(systemName: "shippingbox")
+            ) { [weak self] _ in
+                self?.getTestUpdate()
+            },
+        ]
+    }
+
     /// The account rows follow the repositories; the group is left out when
     /// none of them has a vendor. Rows that stay are reconfigured: the icon,
     /// the name or the account may have changed.
@@ -181,7 +187,7 @@ class SettingsController: UITableViewController {
             (.downloads, downloadItems()),
             (.system, systemItems()),
             (.support, supportItems()),
-        ] {
+        ] where !list.isEmpty {
             snapshot.appendSections([section])
             snapshot.appendItems(list.map { Row.item($0.id) }, toSection: section)
         }
@@ -232,25 +238,6 @@ class SettingsController: UITableViewController {
     /// A one-item menu: tapping the row asks once more before `confirm` runs.
     func confirmMenu(_ text: String, confirm: @escaping () -> Void) -> [UIMenuElement] {
         [UIAction(title: text, attributes: .destructive) { _ in confirm() }]
-    }
-
-    /// Suspends the app and asks the daemon for a job that ends it: a
-    /// respring or safe mode. The second is a moment later so the suspend
-    /// lands first. Without a daemon there is nothing to ask, and the app
-    /// says so instead of leaving.
-    static func leaveApplication(with job: InstallerJob, from controller: UIViewController?) {
-        guard case .daemon = PrivilegedBackend.backend else {
-            controller?.presentNotice(
-                title: "Browsing Only",
-                message: "Install the Irisin package to use this action."
-            )
-            return
-        }
-        UIApplication.prepareForExitAndSuspend()
-        Task {
-            try? await Task.sleep(seconds: 1)
-            await PrivilegedBackend.run(job)
-        }
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -328,17 +315,21 @@ final class SettingsFooterView: UIView {
     /// when it was not packaged), the device, and the daemon's answer with
     /// its install root.
     func refresh() {
-        let info = Bundle.main.infoDictionary
+        let bundle = HostEnvironment.resources
+        let info = bundle.infoDictionary
         let appVersion = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "0"
         let architecture = PackagedArchitecture.architecture
         let layout = JailbreakRoot.isRoothide ? "roothide" : "rootless"
         var lines = [
-            "\(Bundle.main.bundleIdentifier ?? "wiki.qaq.irisin") \(appVersion) (\(build))",
-            "\(architecture) · \(layout)",
+            "\(bundle.bundleIdentifier ?? "wiki.qaq.irisin") \(appVersion) (\(build))",
+            HostEnvironment.isEmbedded ? architecture : "\(architecture) · \(layout)",
         ]
         lines.append("iOS \(DeviceIdentity.firmware) · \(DeviceIdentity.machine)")
-        lines.append(PrivilegedBackend.localizedStatus)
+        // inside another app the root is that app's container, and long
+        if !HostEnvironment.isEmbedded {
+            lines.append(PrivilegedBackend.localizedStatus)
+        }
         label.text = lines.joined(separator: "\n")
     }
 

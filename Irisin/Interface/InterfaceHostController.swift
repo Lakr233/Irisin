@@ -55,6 +55,7 @@ class InterfaceHostController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .plainBackground
+        HostInterface.adopt(self)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -62,7 +63,7 @@ class InterfaceHostController: UIViewController {
         // The interface is on screen before the engines have loaded, and
         // onboarding asks which repositories are already added.
         Task {
-            guard await AppBootstrap.finished() else { return }
+            guard await AppBootstrap.finished(), !HostEnvironment.isEmbedded else { return }
             // a link that opened the app gets its sheet; onboarding waits for
             // the next time the interface appears
             if WelcomeController.shouldPresent, presentedViewController == nil {

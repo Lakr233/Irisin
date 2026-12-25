@@ -1,6 +1,6 @@
 # Strong imports the iOS 15.0 floor allows although no SDK header declares them.
-# Scripts/check-floor-imports.py reads this for the app, irisind and
-# irisin-install. Everything down to the Irisin section is icli's own list
+# Scripts/check-floor-imports.py reads this for the app, irisind,
+# irisin-install and IrisinKit. Everything down to the Irisin section is icli's own list
 # (scripts/floor-imports.txt there), since irisin-install links IcliKit.
 #
 # The linker resolves every symbol against the newest SDK's .tbd files, which
@@ -106,6 +106,7 @@ swift_conformsToProtocol
 swift_deallocClassInstance
 swift_deallocObject
 swift_deallocPartialClassInstance
+swift_deletedAsyncMethodErrorTu
 swift_deletedMethodError
 swift_dynamicCast
 swift_dynamicCastClass

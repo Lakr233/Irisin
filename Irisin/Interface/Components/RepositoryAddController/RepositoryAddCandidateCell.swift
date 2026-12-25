@@ -122,7 +122,7 @@ final class RepositoryAddCandidateCell: UITableViewCell {
             spinner.startAnimating()
             title.text = RepositorySource(line: line)?.url.host ?? line
         case let .loaded(info):
-            icon.image = info.avatar.flatMap(UIImage.init(data:)) ?? UIImage(named: "RepositoryTableCell.Missing")
+            icon.image = info.avatar.flatMap(UIImage.init(data:)) ?? UIImage(named: "RepositoryTableCell.Missing", in: HostEnvironment.resources, compatibleWith: nil)
             spinner.stopAnimating()
             title.text = info.name
         case .failed:

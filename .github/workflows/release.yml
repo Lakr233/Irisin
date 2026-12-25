@@ -87,6 +87,17 @@ jobs:
             "wiki.qaq.irisin_${version}_appletvos-arm64e.deb" \
             "Irisin_${version}_dSYMs.zip" > SHA256SUMS
           cat SHA256SUMS
+      # The framework is published already, since Package.swift names it by
+      # checksum (Documentation/IrisinKit.md). A tag on a commit that names
+      # another version or another file publishes nothing.
+      - name: Verify Package.swift and fetch IrisinKit
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          curl -fsSL -o build/Packages/IrisinKit.xcframework.zip \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/storage.$version/IrisinKit.xcframework.zip"
+          Scripts/write-package-manifest.py --check "$version" build/Packages/IrisinKit.xcframework.zip
+          (cd build/Packages && sha256sum IrisinKit.xcframework.zip >> SHA256SUMS)
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,6 +118,7 @@ jobs:
                  "build/Packages/wiki.qaq.irisin_${version}_iphoneos-arm64.deb"
                  "build/Packages/wiki.qaq.irisin_${version}_appletvos-arm64e.deb"
                  "build/Packages/Irisin_${version}_dSYMs.zip"
+                 "build/Packages/IrisinKit.xcframework.zip"
                  "build/Packages/SHA256SUMS")
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --clobber "${files[@]}"

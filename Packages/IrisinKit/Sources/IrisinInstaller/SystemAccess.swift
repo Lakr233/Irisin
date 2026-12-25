@@ -39,7 +39,7 @@ public struct SystemAccess: Sendable {
     public static let unavailable = SystemAccess(
         registrar: { _ in { _ in throw ApplicationRegistrar.Refusal(message: "icli is not available on this platform") } },
         daemonManager: { _ in { _ in throw CocoaError(.featureUnsupported) } },
-        signalProcesses: ProcessTable.signal
+        signalProcesses: { ProcessTable.signal(processesNamed: $0, with: $1) }
     )
 
     /// The simulator shares the Mac's process table and its home screen is
