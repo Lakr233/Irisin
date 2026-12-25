@@ -26,6 +26,11 @@ enum HostInterface {
         container.view.tintColor = .buttonNormal
     }
 
+    static func adopt(prominent item: UIBarButtonItem) {
+        // iOS 26 fills it with the window's tint, whatever the bar's is
+        item.tintColor = .buttonNormal
+    }
+
     static func addExit(to page: UIViewController?) {
         page?.navigationItem.leftBarButtonItem = UIBarButtonItem(
             systemItem: .close,

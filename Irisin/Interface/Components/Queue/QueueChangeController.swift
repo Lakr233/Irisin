@@ -252,6 +252,8 @@ final class QueueChangeController: UIViewController, UITableViewDelegate {
             confirmButton.style = .prominent
             openQueueButton.style = .prominent
         }
+        HostInterface.adopt(prominent: confirmButton)
+        HostInterface.adopt(prominent: openQueueButton)
 
         // the queue or the packages moved: what the sheet shows is solved again
         NotificationCenter.default.publisher(for: .PackageQueueChanged)

@@ -301,6 +301,9 @@ final class QueueController: UIViewController, UITableViewDelegate {
             String(localized: "Execute")
         }
         executeButton.tintColor = autoInstall ? .swipeDelete : nil
+        if !autoInstall {
+            HostInterface.adopt(prominent: executeButton)
+        }
         executeButton.isEnabled = stage != .blocked
         let shown = [
             (executeButton, !queued || busy),

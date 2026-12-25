@@ -77,6 +77,7 @@ extension OperationController {
             ).then { $0.accessibilityLabel = String(localized: "Done") }
         }
         button.style = .done
+        HostInterface.adopt(prominent: button)
         // Try Again tapped before the button came holds it too (`retrying`)
         button.isEnabled = !retrying
         button.accessibilityValue = succeeded

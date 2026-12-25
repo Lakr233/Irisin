@@ -25,6 +25,7 @@ extension InstalledController {
                 target: self,
                 action: #selector(endEditing)
             )
+            HostInterface.adopt(prominent: doneItem)
             if placesBarItemsLeading {
                 // the trailing end stays the search field's
                 placeBarItems(

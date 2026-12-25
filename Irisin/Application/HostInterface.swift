@@ -15,6 +15,9 @@ enum HostInterface {
     /// A container at the top of a presentation is about to load its view.
     static func adopt(_: UIViewController) {}
 
+    /// A bar button that is its page's main action.
+    static func adopt(prominent _: UIBarButtonItem) {}
+
     /// A page a user can leave the whole interface from.
     static func addExit(to _: UIViewController?) {}
 }

@@ -24,7 +24,8 @@ Guards architectural invariants that the compiler alone does not check:
 - No Swift file imports the umbrella `Collections` module (`import Collections`).
 - `Irisin/` and `IrisinShared/`, which `IrisinKit` compiles too, reach a bundle
   through `HostEnvironment`: `Bundle.main` and a bare `UIImage(named:)` are
-  another app's there.
+  another app's there. Each prominent bar button passes through
+  `HostInterface.adopt(prominent:)`, or iOS 26 fills it with that app's tint.
 
 Usage: check-dependencies.py <repository root>
 """
@@ -565,6 +566,13 @@ def check_embeddable_sources(root: Path) -> list[str]:
                     errors.append(f"{rel}:{lineno}: Bundle.main is another app's inside IrisinKit; use HostEnvironment.resources")
                 if re.search(r"UIImage\(named: \"[^\"]*\"\)", line):
                     errors.append(f"{rel}:{lineno}: UIImage(named:) looks in the main bundle; add `in: HostEnvironment.resources`")
+            prominent = len(re.findall(r"\bstyle(?:: | = )\.(?:done|prominent)\b|ystemItem: \.done\b", stripped))
+            adopted = stripped.count("HostInterface.adopt(prominent:")
+            if prominent != adopted:
+                errors.append(
+                    f"{rel}: {prominent} prominent bar button(s) and {adopted} HostInterface.adopt(prominent:) call(s); "
+                    "each needs its own, or it takes another app's tint inside IrisinKit"
+                )
     return errors
 
 

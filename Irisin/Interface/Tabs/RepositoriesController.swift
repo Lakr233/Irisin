@@ -232,7 +232,8 @@ class RepositoriesController: UIViewController {
             }
             navigationItem.setLeftBarButton(deleteSelectedItem, animated: animated)
             navigationItem.setRightBarButtonItems([
-                UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(endEditing)),
+                UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(endEditing))
+                    .then { HostInterface.adopt(prominent: $0) },
                 refreshSelectedItem,
             ], animated: animated)
         } else {
