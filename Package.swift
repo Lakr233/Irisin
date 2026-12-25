@@ -17,8 +17,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "IrisinKit",
-            url: "https://github.com/Lakr233/Irisin/releases/download/storage.5.2.0/IrisinKit.xcframework.zip",
-            checksum: "76cba27e205a10adc1cf0309298da61ccd38b7fd572c2fa76b55c96c60805e26"
+            url: "https://github.com/Lakr233/Irisin/releases/download/storage.5.2.1/IrisinKit.xcframework.zip",
+            checksum: "f0aca16bdc80725974380e5739f01e32fe3c16c63bbc6fc7985c5a3383308a1a"
         ),
         // a binary target has no dependencies of its own
         .target(
