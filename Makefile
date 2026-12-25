@@ -235,6 +235,10 @@ check:
 	@grep -rnE '[sS]ystemFont\(ofSize:|UIFont\(name:|UIFont\(descriptor:|preferredFont\(forTextStyle:|withDesign\(|weight: \.(ultraLight|thin|light|medium|bold|heavy|black)|UIColor\((hex|red|white|hue|named):|\.system(Red|Green|Blue|Orange|Yellow|Pink|Purple|Teal|Indigo|Mint|Cyan|Brown|Gray[2-6]?|Background|GroupedBackground)([^A-Za-z0-9]|$$)|(Color|color)(:| =|\() *\.(white|black|gray|lightGray|darkGray|red|green|blue|cyan|yellow|magenta|orange|purple|brown)([^A-Za-z0-9]|$$)|UIColor\.(white|black|gray|lightGray|darkGray|red|green|blue|cyan|yellow|magenta|orange|purple|brown)([^A-Za-z0-9]|$$)' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
 		| grep -vE '/Interface/DesignTokens/' \
 		&& { echo "error: fonts and colors are design tokens (UIFont.rounded(.body), UIColor.swipeDelete) from Interface/DesignTokens/; no literal size, weight, color or asset colour at a call site" >&2; exit 65; } || true
+	@# A dynamic color's provider runs on whichever thread asks (DynamicColorTests).
+	@grep -rnE '(UIColor|self\.init)[[:space:]]*\{[[:space:]]*(\$$0|\(\$$0|[a-z_]+ in)|dynamicProvider:[[:space:]]*\{[[:space:]]*([^@[:space:]]|$$)' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \
+		| grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' \
+		&& { echo "error: a dynamic color's provider is { @Sendable trait in … }: iOS 26 calls it off the main thread, where a main-actor closure ends the app" >&2; exit 65; } || true
 	@# The launchpad links nothing third-party, and the code it shares with
 	@# the app may not reach for the app's UI libraries either.
 	@grep -rnE '^import (SnapKit|Then|SPIndicator|AlertController|SDWebImage|OrderedCollections|LitextAnimation|PackageDepiction)$$' --include='*.swift' "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
