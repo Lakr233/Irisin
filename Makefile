@@ -572,6 +572,8 @@ _framework:
 			-destination "generic/platform=$$destination" \
 			build || exit $$?; \
 	done
+	"$(FLOOR_AUDIT)" "$(MINIMUM_IOS_VERSION)" "$(DERIVED_DATA)/Build/Products/Release-iphoneos/IrisinKit.framework"
+	"$(FLOOR_IMPORTS)" --floor "$(MINIMUM_IOS_VERSION)" "$(ROOT_DIR)/Scripts/floor-imports.txt" "$(DERIVED_DATA)/Build/Products/Release-iphoneos/IrisinKit.framework"
 	@"$(FRAMEWORK_PACKAGER)" "$(DERIVED_DATA)/Build/Products" "$(ROOT_DIR)/build/Framework" "$(APP_VERSION)"
 
 # Build for FLAVOR and install it on the device behind `iproxy $(DEVICE_PORT) 22`.
