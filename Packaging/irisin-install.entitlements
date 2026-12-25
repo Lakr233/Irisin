@@ -304,6 +304,9 @@
 	<true/>
 	<key>com.apple.private.xpc.launchd.per-user-lookup</key>
 	<true/>
+	<!-- iOS 27.3: launchd answers 147 to a root caller that loads a job into the system domain without it. -->
+	<key>com.apple.private.xpc.launchd.system-job-bootstrap</key>
+	<true/>
 	<key>com.apple.private.xpc.service-configure</key>
 	<true/>
 	<key>com.apple.backboardd.launchapplications</key>

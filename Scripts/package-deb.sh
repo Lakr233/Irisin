@@ -197,7 +197,8 @@ for entitlement in com.apple.private.coreservices.lsaw com.apple.lsapplicationwo
 done
 # IcliKit talks to launchd in-process; no launchctl executable is installed or
 # required. Listing verifies the load/unload result in both visible domains.
-for entitlement in com.apple.private.xpc.service-configure com.apple.private.xpc.launchd.per-user-lookup; do
+# From iOS 27.3 launchd loads irisind only for a holder of system-job-bootstrap.
+for entitlement in com.apple.private.xpc.service-configure com.apple.private.xpc.launchd.per-user-lookup com.apple.private.xpc.launchd.system-job-bootstrap; do
     require_true "$helper_signed_entitlements" "$entitlement"
 done
 

@@ -160,7 +160,7 @@ done
 for entitlement in wiki.qaq.irisin.client platform-application com.apple.private.security.no-sandbox com.apple.security.network.server; do
     require_true "$app_signed_entitlements" "$entitlement"
 done
-for entitlement in com.apple.private.coreservices.lsaw com.apple.lsapplicationworkspace.rebuildappdatabases com.apple.frontboard.shutdown com.apple.private.xpc.service-configure com.apple.private.xpc.launchd.per-user-lookup; do
+for entitlement in com.apple.private.coreservices.lsaw com.apple.lsapplicationworkspace.rebuildappdatabases com.apple.frontboard.shutdown com.apple.private.xpc.service-configure com.apple.private.xpc.launchd.per-user-lookup com.apple.private.xpc.launchd.system-job-bootstrap; do
     require_true "$helper_signed_entitlements" "$entitlement"
 done
 
