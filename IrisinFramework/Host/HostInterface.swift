@@ -1,4 +1,3 @@
-import AlertController
 import MarkdownView
 import PackageDepiction
 import UIKit
@@ -10,7 +9,7 @@ enum HostInterface {
     private static let containers: [any UIAppearanceContainer.Type] = [
         InterfaceHostController.self,
         SheetNavigationController.self,
-        AlertBaseController.self,
+        ModalCardController.self,
     ]
 
     /// Once, before the first view.
@@ -18,7 +17,6 @@ enum HostInterface {
         MarkdownViewStrings.bundle = HostEnvironment.strings
         PackageDepictionStrings.bundle = HostEnvironment.strings
         containers.forEach { adoptInterfaceAppearance(within: $0) }
-        adoptAlertAppearance()
     }
 
     static func adopt(_ container: UIViewController) {

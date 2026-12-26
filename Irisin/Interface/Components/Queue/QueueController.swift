@@ -622,7 +622,7 @@ final class QueueController: UIViewController, UITableViewDelegate {
                 stagingFailed(report.isEmpty ? String(localized: "Unable to prepare this operation. Try again.") : report)
                 // a reason that asked to be an alert is one as well as the row
                 if let title = PackageActionReport.shared.alertTitle {
-                    presentNotice(title: String.LocalizationValue(title), message: report)
+                    presentNotice(resolvedTitle: title, message: report)
                 }
                 return
             }

@@ -147,10 +147,8 @@ class EmptyRepositoriesController: UITableViewController {
         let names = urls.compactMap { RepositoryCenter.default.obtainImmutableRepository(withUrl: $0)?.nickName }
         presentConfirmation(
             title: urls.count == 1 ? "Delete Repository?" : "Delete \(urls.count) Repositories?",
-            message: String.LocalizationValue(
-                String(localized: "Packages from deleted repositories will no longer be listed. This cannot be undone.")
-                    + (names.isEmpty ? "" : "\n\n" + names.joined(separator: "\n"))
-            ),
+            message: String(localized: "Packages from deleted repositories will no longer be listed. This cannot be undone.")
+                + (names.isEmpty ? "" : "\n\n" + names.joined(separator: "\n")),
             confirmTitle: "Delete",
             destructive: true
         ) { [weak self] in

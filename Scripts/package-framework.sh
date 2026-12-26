@@ -68,7 +68,7 @@ for platform in iphoneos iphonesimulator; do
     done
 
     for resource in Licenses.json default-list-iphoneos-arm64e-lite.plist en.lproj zh-Hans.lproj Assets.car \
-        AlertController_AlertController.bundle Litext_Litext.bundle; do
+        Litext_Litext.bundle; do
         [[ -e "$framework/$resource" ]] || fail "$platform is missing $resource"
     done
     [[ "$(plutil -extract CFBundleShortVersionString raw "$framework/Info.plist")" == "$version" ]] \

@@ -3,20 +3,18 @@
 //  Irisin
 //
 
-import AlertController
+import SnapKit
 import UIKit
 
 /// Two shapes cover nearly every alert in the app: a notice you acknowledge and
 /// a question you answer.
 ///
-/// AlertController runs `String(localized:)` on every title and message it is
-/// given, against `Bundle.main`, which is another app's when Irisin is inside
-/// one: everything handed to it goes through `resolved` first. Pass these
-/// methods the English catalog key (`"Error"`), not an already-localized
-/// string: that would be looked up a second time, miss, and only survive by
-/// accident. The `String` overloads exist for genuinely dynamic text — an
-/// error description, a package name — which misses the catalog and comes
-/// back unchanged, as intended.
+/// Pass these methods the English catalog key (`"Error"`), not an
+/// already-localized string, so Xcode extracts the key and `String(resolving:)`
+/// resolves it against `HostEnvironment.strings`. The `String` overloads exist
+/// for genuinely dynamic or already-formatted text — an error description, a
+/// list of package names — which is passed straight to `UIAlertController`
+/// without a second lookup.
 extension UIViewController {
     func presentNotice(
         title: String.LocalizationValue,
@@ -24,11 +22,12 @@ extension UIViewController {
         dismissTitle: String.LocalizationValue = "Dismiss",
         onDismiss: @escaping () -> Void = {}
     ) {
-        present(AlertViewController(title: .resolved(title), message: .resolved(message)) { context in
-            context.addAction(title: .resolved(dismissTitle)) {
-                context.dispose { onDismiss() }
-            }
-        }, animated: true)
+        presentNotice(
+            resolvedTitle: String(resolving: title),
+            message: String(resolving: message),
+            dismissTitle: dismissTitle,
+            onDismiss: onDismiss
+        )
     }
 
     @_disfavoredOverload
@@ -39,8 +38,8 @@ extension UIViewController {
         onDismiss: @escaping () -> Void = {}
     ) {
         presentNotice(
-            title: title,
-            message: String.LocalizationValue(message),
+            resolvedTitle: String(resolving: title),
+            message: message,
             dismissTitle: dismissTitle,
             onDismiss: onDismiss
         )
@@ -51,13 +50,28 @@ extension UIViewController {
         dismissTitle: String.LocalizationValue = "Dismiss",
         onDismiss: @escaping () -> Void = {}
     ) {
-        presentNotice(title: title, message: String(), dismissTitle: dismissTitle, onDismiss: onDismiss)
+        presentNotice(
+            resolvedTitle: String(resolving: title),
+            message: nil,
+            dismissTitle: dismissTitle,
+            onDismiss: onDismiss
+        )
     }
 
-    /// `destructive` paints the sheet in the delete colour: the filled
-    /// confirming button and the outlined Cancel. The alert library has one
-    /// accent for all and reads it while the sheet is built, so the swap
-    /// lasts exactly that long and cannot leak into the next alert.
+    func presentNotice(
+        resolvedTitle: String,
+        message: String?,
+        dismissTitle: String.LocalizationValue = "Dismiss",
+        onDismiss: @escaping () -> Void = {}
+    ) {
+        let resolvedMessage = message.flatMap { $0.isEmpty ? nil : $0 }
+        let alert = UIAlertController(title: resolvedTitle, message: resolvedMessage, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(resolving: dismissTitle), style: .default) { _ in
+            onDismiss()
+        })
+        presentAlert(alert)
+    }
+
     func presentConfirmation(
         title: String.LocalizationValue,
         message: String.LocalizationValue,
@@ -65,20 +79,53 @@ extension UIViewController {
         destructive: Bool = false,
         onConfirm: @escaping () -> Void
     ) {
-        let accent = AlertControllerConfiguration.accentColor
-        if destructive {
-            AlertControllerConfiguration.accentColor = .swipeDelete
+        presentConfirmation(
+            resolvedTitle: String(resolving: title),
+            resolvedMessage: String(resolving: message),
+            resolvedConfirmTitle: String(resolving: confirmTitle),
+            destructive: destructive,
+            onConfirm: onConfirm
+        )
+    }
+
+    @_disfavoredOverload
+    func presentConfirmation(
+        title: String.LocalizationValue,
+        message: String,
+        confirmTitle: String.LocalizationValue = "Confirm",
+        destructive: Bool = false,
+        onConfirm: @escaping () -> Void
+    ) {
+        presentConfirmation(
+            resolvedTitle: String(resolving: title),
+            resolvedMessage: message,
+            resolvedConfirmTitle: String(resolving: confirmTitle),
+            destructive: destructive,
+            onConfirm: onConfirm
+        )
+    }
+
+    private func presentConfirmation(
+        resolvedTitle: String,
+        resolvedMessage: String,
+        resolvedConfirmTitle: String,
+        destructive: Bool,
+        onConfirm: @escaping () -> Void
+    ) {
+        let message = resolvedMessage.isEmpty ? nil : resolvedMessage
+        let alert = UIAlertController(title: resolvedTitle, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        let confirm = UIAlertAction(
+            title: resolvedConfirmTitle,
+            style: destructive ? .destructive : .default
+        ) { _ in
+            onConfirm()
         }
-        let alert = AlertViewController(title: .resolved(title), message: .resolved(message)) { context in
-            context.addAction(title: .resolved("Cancel")) {
-                context.dispose()
-            }
-            context.addAction(title: .resolved(confirmTitle), attribute: .accent) {
-                context.dispose { onConfirm() }
-            }
+        alert.addAction(confirm)
+        if !destructive {
+            alert.preferredAction = confirm
         }
-        AlertControllerConfiguration.accentColor = accent
-        present(alert, animated: true, completion: nil)
+        presentAlert(alert)
     }
 
     /// A request with a better pick on offer: take it, go on as asked, or
@@ -94,19 +141,34 @@ extension UIViewController {
         // out: nothing would come up, and nothing would ever answer
         guard presentedViewController == nil, view.window != nil else { return .cancel }
         return await withCheckedContinuation { continuation in
-            let alert = AlertViewController(title: .resolved(title), message: .resolved(.init(message))) { context in
-                context.addAction(title: .resolved("Select Recommended"), attribute: .accent) {
-                    context.dispose { continuation.resume(returning: .recommended) }
-                }
-                context.addAction(title: .resolved(.init(anywayTitle))) {
-                    context.dispose { continuation.resume(returning: .anyway) }
-                }
-                context.addAction(title: .resolved("Cancel")) {
-                    context.dispose { continuation.resume(returning: .cancel) }
-                }
+            let alert = UIAlertController(
+                title: String(resolving: title),
+                message: message.isEmpty ? nil : message,
+                preferredStyle: .alert
+            )
+            let recommended = UIAlertAction(
+                title: String(localized: "Select Recommended"),
+                style: .default
+            ) { _ in
+                continuation.resume(returning: .recommended)
             }
-            present(alert, animated: true)
+            alert.addAction(recommended)
+            alert.addAction(UIAlertAction(title: anywayTitle, style: .default) { _ in
+                continuation.resume(returning: .anyway)
+            })
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+                continuation.resume(returning: .cancel)
+            })
+            alert.preferredAction = recommended
+            presentAlert(alert)
         }
+    }
+
+    /// Presents a native alert with the interface's own tint adopted for
+    /// embedded `IrisinKit` hosts.
+    func presentAlert(_ alert: UIAlertController, animated: Bool = true, completion: (() -> Void)? = nil) {
+        HostInterface.adopt(alert)
+        present(alert, animated: animated, completion: completion)
     }
 
     /// Returns once the dismissal has finished. The SDK marks
@@ -126,38 +188,72 @@ enum RecommendationChoice {
     case recommended, anyway, cancel
 }
 
-/// A modal spinner for work the user has to wait through, built here rather
-/// than at the call site.
-///
-/// Xcode's extractor only sees a `String.LocalizationValue` literal handed to a
-/// function declared in this module: a literal passed straight to
-/// AlertController resolves at run time but never reaches
-/// `Localizable.xcstrings`, so it ships untranslated.
+/// A native modal alert for work the user has to wait through, built here
+/// rather than at the call site so Xcode extracts the literal keys.
 func progressAlert(
     title: String.LocalizationValue,
     message: String.LocalizationValue
-) -> AlertProgressIndicatorViewController {
-    .init(title: .resolved(title), message: .resolved(message))
+) -> UIAlertController {
+    let resolvedMessage = String(resolving: message)
+    let alert = UIAlertController(
+        title: String(resolving: title),
+        message: resolvedMessage.isEmpty ? nil : resolvedMessage,
+        preferredStyle: .alert
+    )
+    HostInterface.adopt(alert)
+    return alert
 }
 
-/// Set once, before the first alert.
-func adoptAlertAppearance() {
-    // the promoted button is the app's accent; red is kept for the
-    // confirmations that destroy something
-    AlertControllerConfiguration.accentColor = .buttonNormal
-    // every alert wears the app icon, read from the bundle's own icon
-    // entry so it follows whatever Icon Composer renders
-    let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]
-    let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
-    if let name = (primary?["CFBundleIconFiles"] as? [String])?.last {
-        AlertControllerConfiguration.alertImage = UIImage(named: name)
+/// A centered modal container for custom progress cards (`PackageProgressCard`,
+/// `TranslationProgressController`).
+final class ModalCardController: UIViewController {
+    private let content: UIViewController
+
+    init(contentViewController: UIViewController) {
+        content = contentViewController
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .overFullScreen
+        modalTransitionStyle = .crossDissolve
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        HostInterface.adopt(self)
+        view.backgroundColor = .modalBackdrop
+
+        let container = UIView()
+        container.layer.cornerRadius = 24
+        container.layer.cornerCurve = .continuous
+        container.clipsToBounds = true
+        view.addSubview(container)
+        container.snp.makeConstraints { make in
+            make.center.equalTo(view.safeAreaLayoutGuide)
+            make.width.equalTo(290).priority(.high)
+            make.leading.greaterThanOrEqualTo(view.safeAreaLayoutGuide).inset(24)
+            make.trailing.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(24)
+            make.top.greaterThanOrEqualTo(view.safeAreaLayoutGuide).inset(24)
+            make.bottom.lessThanOrEqualTo(view.safeAreaLayoutGuide).inset(24)
+        }
+
+        addChild(content)
+        container.addSubview(content.view)
+        content.view.snp.makeConstraints { $0.edges.equalToSuperview() }
+        content.didMove(toParent: self)
     }
 }
 
-extension String.LocalizationValue {
-    /// `value` looked up in Irisin's own catalog, as a value that reads the
-    /// same wherever it is looked up again.
-    static func resolved(_ value: String.LocalizationValue) -> String.LocalizationValue {
-        "\(String(resolving: value))"
-    }
+extension UIImage {
+    /// The app's own icon, read from the bundle's primary icon entry so it
+    /// follows whatever Icon Composer renders.
+    static let appIcon: UIImage? = {
+        let icons = Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any]
+        let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+        guard let name = (primary?["CFBundleIconFiles"] as? [String])?.last else { return nil }
+        return UIImage(named: name)
+    }()
 }

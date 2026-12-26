@@ -3,7 +3,6 @@
 //  Irisin
 //
 
-import AlertController
 import SnapKit
 import Then
 import UIKit
@@ -69,12 +68,12 @@ class PackageProgressCard: UIViewController {
     }
 
     private func build() {
-        view.backgroundColor = AlertControllerConfiguration.backgroundColor.withAlphaComponent(0.5)
+        view.backgroundColor = UIColor.plainBackground.withAlphaComponent(0.5)
         let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
         view.addSubview(material)
         material.snp.makeConstraints { $0.edges.equalToSuperview() }
 
-        let artwork = UIImageView(image: AlertControllerConfiguration.alertImage).then {
+        let artwork = UIImageView(image: .appIcon).then {
             $0.contentMode = .scaleAspectFill
             $0.layer.cornerRadius = 12
             $0.layer.cornerCurve = .continuous
@@ -98,14 +97,12 @@ class PackageProgressCard: UIViewController {
             label.textAlignment = .center
             label.lineBreakMode = .byTruncatingMiddle
         }
-        bar.progressTintColor = AlertControllerConfiguration.accentColor
+        bar.progressTintColor = .buttonNormal
 
-        // a lone action is the accent one, as the library draws it; the
-        // library does not export its button
         var accent = UIButton.Configuration.filled()
         accent.title = String(localized: "Cancel")
-        accent.baseForegroundColor = AlertControllerConfiguration.accentForegroundColor
-        accent.baseBackgroundColor = AlertControllerConfiguration.accentColor
+        accent.baseForegroundColor = .onAccent
+        accent.baseBackgroundColor = .buttonNormal
         accent.background.cornerRadius = 12
         accent.cornerStyle = .fixed
         accent.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 8, bottom: 12, trailing: 8)

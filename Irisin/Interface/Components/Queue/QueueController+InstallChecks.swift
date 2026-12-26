@@ -3,7 +3,6 @@
 //  Irisin
 //
 
-import AlertController
 import UIKit
 
 extension QueueController {
@@ -19,23 +18,34 @@ extension QueueController {
             message += "\n\n" + String(localized: "Bootstrap Install places every package's files before any script runs.")
         }
         return await withCheckedContinuation { continuation in
-            let alert = AlertViewController(
-                title: .resolved("dpkg Is Not Installed"),
-                message: .resolved(.init(message))
-            ) { context in
-                if offersBootstrap {
-                    context.addAction(title: .resolved("Bootstrap Install"), attribute: .accent) {
-                        context.dispose { continuation.resume(returning: .bootstrapInstall) }
-                    }
+            let alert = UIAlertController(
+                title: String(localized: "dpkg Is Not Installed"),
+                message: message,
+                preferredStyle: .alert
+            )
+            if offersBootstrap {
+                let bootstrap = UIAlertAction(
+                    title: String(localized: "Bootstrap Install"),
+                    style: .default
+                ) { _ in
+                    continuation.resume(returning: .bootstrapInstall)
                 }
-                context.addAction(title: .resolved("Install Anyway")) {
-                    context.dispose { continuation.resume(returning: .installAnyway) }
-                }
-                context.addAction(title: .resolved("Cancel")) {
-                    context.dispose { continuation.resume(returning: .cancel) }
-                }
+                alert.addAction(bootstrap)
+                alert.preferredAction = bootstrap
             }
-            present(alert, animated: true)
+            alert.addAction(UIAlertAction(
+                title: String(localized: "Install Anyway"),
+                style: .default
+            ) { _ in
+                continuation.resume(returning: .installAnyway)
+            })
+            alert.addAction(UIAlertAction(
+                title: String(localized: "Cancel"),
+                style: .cancel
+            ) { _ in
+                continuation.resume(returning: .cancel)
+            })
+            presentAlert(alert)
         }
     }
 
@@ -46,9 +56,7 @@ extension QueueController {
         guard !HostEnvironment.isEmbedded else {
             presentConfirmation(
                 title: "Scripts Will Be Skipped",
-                message: String.LocalizationValue(
-                    String(localized: "These packages run scripts, which Irisin skips here: \(list). Some features may not work.")
-                ),
+                message: String(localized: "These packages run scripts, which Irisin skips here: \(list). Some features may not work."),
                 confirmTitle: "Confirm",
                 onConfirm: onConfirm
             )
@@ -56,9 +64,7 @@ extension QueueController {
         }
         presentConfirmation(
             title: "Installation Likely to Fail",
-            message: String.LocalizationValue(
-                String(localized: "These packages run scripts that this system may not be able to run: \(list). The installation is likely to fail.")
-            ),
+            message: String(localized: "These packages run scripts that this system may not be able to run: \(list). The installation is likely to fail."),
             confirmTitle: "Install Anyway",
             destructive: true,
             onConfirm: onConfirm

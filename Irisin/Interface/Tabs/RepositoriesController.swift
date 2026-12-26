@@ -307,10 +307,8 @@ class RepositoriesController: UIViewController {
         let names = urls.compactMap { RepositoryCenter.default.obtainImmutableRepository(withUrl: $0)?.nickName }
         presentConfirmation(
             title: urls.count == 1 ? "Delete Repository?" : "Delete \(urls.count) Repositories?",
-            message: String.LocalizationValue(
-                String(localized: "Packages from deleted repositories will no longer be listed. This cannot be undone.")
-                    + (names.isEmpty ? "" : "\n\n" + names.joined(separator: "\n"))
-            ),
+            message: String(localized: "Packages from deleted repositories will no longer be listed. This cannot be undone.")
+                + (names.isEmpty ? "" : "\n\n" + names.joined(separator: "\n")),
             confirmTitle: "Delete",
             destructive: true
         ) { [weak self] in
@@ -494,10 +492,8 @@ class RepositoriesController: UIViewController {
         }
         presentConfirmation(
             title: "Remove Broken Repositories?",
-            message: String.LocalizationValue(
-                String(localized: "Repositories that could not be loaded will be removed. This cannot be undone.")
-                    + "\n\n" + broken.joined(separator: "\n")
-            ),
+            message: String(localized: "Repositories that could not be loaded will be removed. This cannot be undone.")
+                + "\n\n" + broken.joined(separator: "\n"),
             confirmTitle: "Remove All",
             destructive: true
         ) {

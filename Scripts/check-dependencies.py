@@ -6,8 +6,9 @@ Guards architectural invariants that the compiler alone does not check:
   `irisin-install` -> IrisinProtocol + IrisinInstaller + IrisinSystem only, and
   nothing else links IrisinSystem, which brings icli; `IrisinLaunchpad`
   -> no third-party UI libraries).
-- Forbidden packages/products (`LNPopupController`, `MachOKit`,
-  `AuxiliaryExecute`, `SwiftMath`, `Runestone`, umbrella `Collections`).
+- Forbidden packages/products (`AlertController`, `LNPopupController`,
+  `MachOKit`, `AuxiliaryExecute`, `SwiftMath`, `Runestone`, umbrella
+  `Collections`).
 - Swift 6 language mode (`SWIFT_VERSION = 6.0`) on every Xcode target.
 - `IrisinDaemon/*.swift` imports system libraries and `IrisinProtocol` only.
 - `Packages/IrisinExternalClient` and `Packages/IrisinWeb` have zero external
@@ -36,6 +37,7 @@ import sys
 from pathlib import Path
 
 FORBIDDEN_PACKAGES = (
+    "AlertController",
     "LNPopupController",
     "MachOKit",
     "AuxiliaryExecute",
@@ -47,7 +49,6 @@ LAUNCHPAD_FORBIDDEN_PRODUCTS = {
     "SnapKit",
     "Then",
     "SPIndicator",
-    "AlertController",
     "SDWebImage",
     "OrderedCollections",
     "Collections",
@@ -491,6 +492,10 @@ def check_no_umbrella_collections_import(root: Path) -> list[str]:
                 imp = IMPORT_RE.match(line)
                 if imp:
                     mod = imp.group(1)
+                    if mod in FORBIDDEN_PACKAGES:
+                        errors.append(
+                            f"{path.relative_to(root)}:{lineno}: forbidden module '{mod}'"
+                        )
                     if mod in seen_imports and not re.search(r"#if\b", stripped):
                         errors.append(
                             f"{path.relative_to(root)}:{lineno}: duplicate import '{mod}'"

@@ -37,8 +37,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         AppBootstrap.start()
 
-        adoptAlertAppearance()
-
         return true
     }
 

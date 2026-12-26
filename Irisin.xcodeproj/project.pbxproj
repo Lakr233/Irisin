@@ -27,7 +27,6 @@
 		CA1000000000000000000280 /* SDWebImage in Frameworks */ = {isa = PBXBuildFile; productRef = CA1000000000000000000281 /* SDWebImage */; };
 		CA1000000000000000000290 /* SPIndicator in Frameworks */ = {isa = PBXBuildFile; productRef = CA1000000000000000000291 /* SPIndicator */; };
 		CA10000000000000000002A0 /* LitextAnimation in Frameworks */ = {isa = PBXBuildFile; productRef = CA10000000000000000002A1 /* LitextAnimation */; };
-		CA10000000000000000002E0 /* AlertController in Frameworks */ = {isa = PBXBuildFile; productRef = CA10000000000000000002E1 /* AlertController */; };
 		CA1000000000000000000330 /* IrisinWeb in Frameworks */ = {isa = PBXBuildFile; productRef = CA1000000000000000000331 /* IrisinWeb */; };
 		CA2000000000000000000040 /* IrisinProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = CA2000000000000000000041 /* IrisinProtocol */; };
 		CA8000000000000000000040 /* IrisinProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = CA8000000000000000000041 /* IrisinProtocol */; };
@@ -51,7 +50,6 @@
 		CAA0000000000000000000B9 /* SDWebImage in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000A9 /* SDWebImage */; };
 		CAA0000000000000000000BA /* SPIndicator in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AA /* SPIndicator */; };
 		CAA0000000000000000000BB /* LitextAnimation in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AB /* LitextAnimation */; };
-		CAA0000000000000000000BC /* AlertController in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AC /* AlertController */; };
 		CAA0000000000000000000BD /* Then in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AD /* Then */; };
 		CAA0000000000000000000BE /* OrderedCollections in Frameworks */ = {isa = PBXBuildFile; productRef = CAA0000000000000000000AE /* OrderedCollections */; };
 		CAB0000000000000000000B0 /* IrisinKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CAA000000000000000000001 /* IrisinKit.framework */; };
@@ -281,7 +279,6 @@
 				502F639D304F1353006C2087 /* OrderedCollections in Frameworks */,
 				CA1000000000000000000290 /* SPIndicator in Frameworks */,
 				CA10000000000000000002A0 /* LitextAnimation in Frameworks */,
-				CA10000000000000000002E0 /* AlertController in Frameworks */,
 			);
 		};
 		CA2000000000000000000012 /* Frameworks */ = {
@@ -329,7 +326,6 @@
 				CAA0000000000000000000B9 /* SDWebImage in Frameworks */,
 				CAA0000000000000000000BA /* SPIndicator in Frameworks */,
 				CAA0000000000000000000BB /* LitextAnimation in Frameworks */,
-				CAA0000000000000000000BC /* AlertController in Frameworks */,
 				CAA0000000000000000000BD /* Then in Frameworks */,
 				CAA0000000000000000000BE /* OrderedCollections in Frameworks */,
 			);
@@ -452,7 +448,6 @@
 				CA1000000000000000000281 /* SDWebImage */,
 				CA1000000000000000000291 /* SPIndicator */,
 				CA10000000000000000002A1 /* LitextAnimation */,
-				CA10000000000000000002E1 /* AlertController */,
 				502F2D43304EBFBC006C2087 /* Then */,
 				502F639C304F1353006C2087 /* OrderedCollections */,
 				CA1000000000000000000331 /* IrisinWeb */,
@@ -582,7 +577,6 @@
 				CAA0000000000000000000A9 /* SDWebImage */,
 				CAA0000000000000000000AA /* SPIndicator */,
 				CAA0000000000000000000AB /* LitextAnimation */,
-				CAA0000000000000000000AC /* AlertController */,
 				CAA0000000000000000000AD /* Then */,
 				CAA0000000000000000000AE /* OrderedCollections */,
 			);
@@ -714,7 +708,6 @@
 				CA6000000000000000000003 /* XCRemoteSwiftPackageReference "SPIndicator" */,
 				CA6000000000000000000004 /* XCRemoteSwiftPackageReference "Litext" */,
 				CA6000000000000000000009 /* XCRemoteSwiftPackageReference "Dog" */,
-				CA600000000000000000000A /* XCRemoteSwiftPackageReference "AlertController" */,
 				502F2D42304EBFBC006C2087 /* XCRemoteSwiftPackageReference "Then" */,
 				502F639B304F1353006C2087 /* XCRemoteSwiftPackageReference "swift-collections" */,
 				CA600000000000000000000D /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
@@ -1576,14 +1569,6 @@
 				minimumVersion = 0.1.2;
 			};
 		};
-		CA600000000000000000000A /* XCRemoteSwiftPackageReference "AlertController" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Lakr233/AlertController";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 3.0.1;
-			};
-		};
 		CA600000000000000000000D /* XCRemoteSwiftPackageReference "swift-argument-parser" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/apple/swift-argument-parser.git";
@@ -1691,11 +1676,6 @@
 			package = CA6000000000000000000004 /* XCRemoteSwiftPackageReference "Litext" */;
 			productName = LitextAnimation;
 		};
-		CA10000000000000000002E1 /* AlertController */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CA600000000000000000000A /* XCRemoteSwiftPackageReference "AlertController" */;
-			productName = AlertController;
-		};
 		CA1000000000000000000331 /* IrisinWeb */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = IrisinWeb;
@@ -1793,11 +1773,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = CA6000000000000000000004 /* XCRemoteSwiftPackageReference "Litext" */;
 			productName = LitextAnimation;
-		};
-		CAA0000000000000000000AC /* AlertController */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = CA600000000000000000000A /* XCRemoteSwiftPackageReference "AlertController" */;
-			productName = AlertController;
 		};
 		CAA0000000000000000000AD /* Then */ = {
 			isa = XCSwiftPackageProductDependency;
