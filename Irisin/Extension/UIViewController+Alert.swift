@@ -24,8 +24,8 @@ extension UIViewController {
     ) {
         presentNotice(
             resolvedTitle: String(resolving: title),
-            resolvedMessage: String(resolving: message),
-            resolvedDismissTitle: String(resolving: dismissTitle),
+            message: String(resolving: message),
+            dismissTitle: dismissTitle,
             onDismiss: onDismiss
         )
     }
@@ -39,8 +39,8 @@ extension UIViewController {
     ) {
         presentNotice(
             resolvedTitle: String(resolving: title),
-            resolvedMessage: message,
-            resolvedDismissTitle: String(resolving: dismissTitle),
+            message: message,
+            dismissTitle: dismissTitle,
             onDismiss: onDismiss
         )
     }
@@ -52,21 +52,21 @@ extension UIViewController {
     ) {
         presentNotice(
             resolvedTitle: String(resolving: title),
-            resolvedMessage: nil,
-            resolvedDismissTitle: String(resolving: dismissTitle),
+            message: nil,
+            dismissTitle: dismissTitle,
             onDismiss: onDismiss
         )
     }
 
     func presentNotice(
         resolvedTitle: String,
-        resolvedMessage: String?,
-        resolvedDismissTitle: String = String(localized: "Dismiss"),
+        message: String?,
+        dismissTitle: String.LocalizationValue = "Dismiss",
         onDismiss: @escaping () -> Void = {}
     ) {
-        let message = resolvedMessage.flatMap { $0.isEmpty ? nil : $0 }
-        let alert = UIAlertController(title: resolvedTitle, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: resolvedDismissTitle, style: .default) { _ in
+        let resolvedMessage = message.flatMap { $0.isEmpty ? nil : $0 }
+        let alert = UIAlertController(title: resolvedTitle, message: resolvedMessage, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(resolving: dismissTitle), style: .default) { _ in
             onDismiss()
         })
         presentAlert(alert)
@@ -209,8 +209,8 @@ func progressAlert(
 final class ModalCardController: UIViewController {
     private let content: UIViewController
 
-    init(content: UIViewController) {
-        self.content = content
+    init(contentViewController: UIViewController) {
+        content = contentViewController
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
         modalTransitionStyle = .crossDissolve

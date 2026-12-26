@@ -45,11 +45,8 @@ extension UIColor {
     /// to lift a material capsule off a white list and lost on a dark one.
     static let floatingShadow = UIColor.black.withAlphaComponent(0.16)
 
-    /// Dimming veil behind a centered modal progress card.
-    static let modalBackdrop = UIColor.black.withAlphaComponent(0.28)
-
     /// The dim veil behind a modal progress card.
-    static let modalBackdrop = UIColor.black.withAlphaComponent(0.4)
+    static let modalBackdrop = UIColor.black.withAlphaComponent(0.28)
 
     /// A page's ground one level up in the dark, well below the system's
     /// `#1C1C1E`: just off the black sidebar, and a wide step below the
