@@ -6,7 +6,6 @@
 //  Copyright © 2021 Lakr Aream. All rights reserved.
 //
 
-import AlertController
 import UIKit
 
 extension SettingsController {

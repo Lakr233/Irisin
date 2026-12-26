@@ -3,22 +3,19 @@
 //  Irisin
 //
 
-import AlertController
 import SnapKit
 import Then
 import UIKit
 
 /// The card a translation asked for from the Translate menu waits behind: a
-/// spinner and Cancel. A card of our own, like Download Archive's: the
-/// library's progress alert loads its view as it is made, so an action added
-/// to it afterwards is never drawn.
+/// spinner and Cancel.
 ///
 /// Cancel only says so. Taking the card down is the page's, which knows
 /// whether the translation is still this card's to stop.
 final class TranslationProgressController: UIViewController {
-    /// The card in the alert that presents it.
-    static func alert(onCancel: @escaping () -> Void) -> AlertViewController {
-        AlertViewController(contentViewController: TranslationProgressController(onCancel: onCancel))
+    /// The card in the modal container that presents it.
+    static func alert(onCancel: @escaping () -> Void) -> UIViewController {
+        ModalCardController(contentViewController: TranslationProgressController(onCancel: onCancel))
     }
 
     private let onCancel: () -> Void
@@ -36,12 +33,12 @@ final class TranslationProgressController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = AlertControllerConfiguration.backgroundColor.withAlphaComponent(0.5)
+        view.backgroundColor = UIColor.plainBackground.withAlphaComponent(0.5)
         let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
         view.addSubview(material)
         material.snp.makeConstraints { $0.edges.equalToSuperview() }
 
-        let artwork = UIImageView(image: AlertControllerConfiguration.alertImage).then {
+        let artwork = UIImageView(image: .appIcon).then {
             $0.contentMode = .scaleAspectFill
             $0.layer.cornerRadius = 12
             $0.layer.cornerCurve = .continuous
@@ -65,12 +62,10 @@ final class TranslationProgressController: UIViewController {
         let spinner = UIActivityIndicatorView(style: .medium)
         spinner.startAnimating()
 
-        // a lone action is the accent one, as the library draws it; the
-        // library does not export its button
         var accent = UIButton.Configuration.filled()
         accent.title = String(localized: "Cancel")
-        accent.baseForegroundColor = AlertControllerConfiguration.accentForegroundColor
-        accent.baseBackgroundColor = AlertControllerConfiguration.accentColor
+        accent.baseForegroundColor = .onAccent
+        accent.baseBackgroundColor = .buttonNormal
         accent.background.cornerRadius = 12
         accent.cornerStyle = .fixed
         accent.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 8, bottom: 12, trailing: 8)

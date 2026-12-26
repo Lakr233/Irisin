@@ -6,7 +6,6 @@
 //  Copyright © 2021 Lakr Aream. All rights reserved.
 //
 
-import AlertController
 import AptRepository
 import Dog
 import PackageDepiction
@@ -297,9 +296,9 @@ extension PackageController {
     private func translationProgressAlert(
         status: TranslationStatusView.Status,
         onCancel revert: (() -> Void)?
-    ) -> AlertViewController {
+    ) -> UIViewController {
         // the card is made with its Cancel, which has the alert to take down
-        weak var presented: AlertViewController?
+        weak var presented: UIViewController?
         let alert = TranslationProgressController.alert { [weak self] in
             // the page may have moved on to another translation: not this
             // alert's to cancel, and whoever replaced it takes the alert down

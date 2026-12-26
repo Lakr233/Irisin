@@ -372,10 +372,8 @@ class RepositoryDetailController: UIViewController {
         let url = repo.url
         presentConfirmation(
             title: "Delete Repository?",
-            message: String.LocalizationValue(
-                String(localized: "Its packages will no longer be listed. This cannot be undone.")
-                    + "\n\n" + repo.nickName
-            ),
+            message: String(localized: "Its packages will no longer be listed. This cannot be undone.")
+                + "\n\n" + repo.nickName,
             confirmTitle: "Delete",
             destructive: true
         ) {

@@ -6,7 +6,6 @@
 //  Copyright © 2021 Lakr Aream. All rights reserved.
 //
 
-import AlertController
 import UIKit
 
 extension UIViewController {
@@ -28,10 +27,12 @@ extension UIViewController {
     }
 
     func present(next: UIViewController) {
-        let neverPushed = next is AlertBaseController
+        let neverPushed = next is UIAlertController || next is ModalCardController
         if let navigator = navigationController, !neverPushed {
             navigator.pushViewController(next, animated: true)
-        } else if neverPushed || next is UINavigationController {
+        } else if neverPushed {
+            present(next, animated: true, completion: nil)
+        } else if next is UINavigationController {
             next.modalTransitionStyle = .coverVertical
             next.modalPresentationStyle = .formSheet
             present(next, animated: true, completion: nil)

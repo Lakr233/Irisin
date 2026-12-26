@@ -3,7 +3,6 @@
 //  Irisin
 //
 
-import AlertController
 import AptRepository
 import UIKit
 
@@ -19,7 +18,7 @@ final class DownloadArchiveController: PackageProgressCard {
             store = signedIn
         }
         let card = DownloadArchiveController(package: package, store: store, host: host, anchor: anchor)
-        host.present(AlertViewController(contentViewController: card), animated: true)
+        host.present(ModalCardController(contentViewController: card), animated: true)
     }
 
     private let package: Package

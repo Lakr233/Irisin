@@ -8,7 +8,7 @@
 set -eu
 
 destination="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
-for name in AlertController_AlertController Litext_Litext SDWebImage_SDWebImage SnapKit_SnapKit; do
+for name in Litext_Litext SDWebImage_SDWebImage SnapKit_SnapKit; do
 	source="$BUILT_PRODUCTS_DIR/$name.bundle"
 	if [ ! -d "$source" ]; then
 		echo "error: $name.bundle was not built; the list in $0 is out of date" >&2

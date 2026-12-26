@@ -241,7 +241,7 @@ check:
 		&& { echo "error: a dynamic color's provider is { @Sendable trait in … }: iOS 26 calls it off the main thread, where a main-actor closure ends the app" >&2; exit 65; } || true
 	@# The launchpad links nothing third-party, and the code it shares with
 	@# the app may not reach for the app's UI libraries either.
-	@grep -rnE '^import (SnapKit|Then|SPIndicator|AlertController|SDWebImage|OrderedCollections|LitextAnimation|PackageDepiction)$$' --include='*.swift' "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
+	@grep -rnE '^import (SnapKit|Then|SPIndicator|SDWebImage|OrderedCollections|LitextAnimation|PackageDepiction)$$' --include='*.swift' "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinLaunchpad" \
 		&& { echo "error: IrisinShared/ and IrisinLaunchpad/ import no third-party or UI library: the launchpad links none (AGENTS.md)" >&2; exit 65; } || true
 	@# Menus are UIMenu, never UIAlertController(.actionSheet).
 	@grep -rnE 'preferredStyle:[[:space:]]*\.actionSheet' --include='*.swift' "$(ROOT_DIR)/Irisin" "$(ROOT_DIR)/IrisinShared" "$(ROOT_DIR)/IrisinFramework" "$(ROOT_DIR)/IrisinLaunchpad" \

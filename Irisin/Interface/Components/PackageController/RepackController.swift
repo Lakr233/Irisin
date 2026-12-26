@@ -3,7 +3,6 @@
 //  Irisin
 //
 
-import AlertController
 import AptRepository
 import Foundation
 import IrisinProtocol
@@ -19,7 +18,7 @@ import UIKit
 final class RepackController: PackageProgressCard {
     static func start(_ package: Package, from host: UIViewController, anchor: PopoverAnchor?) {
         let card = RepackController(package: package, host: host, anchor: anchor)
-        host.present(AlertViewController(contentViewController: card), animated: true)
+        host.present(ModalCardController(contentViewController: card), animated: true)
     }
 
     private let package: Package

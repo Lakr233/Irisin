@@ -1,15 +1,6 @@
 {
   "pins" : [
     {
-      "identity" : "alertcontroller",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Lakr233/AlertController",
-      "state" : {
-        "revision" : "3ffa5fb61f9ad5f0ed71ef7c54c4b8afdb516dba",
-        "version" : "3.0.1"
-      }
-    },
-    {
       "identity" : "displaylink",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Lakr233/DisplayLink.git",

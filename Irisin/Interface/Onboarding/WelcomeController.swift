@@ -8,7 +8,6 @@
 //  page's button finishes.
 //
 
-import AlertController
 import SnapKit
 import Then
 import UIKit
@@ -201,7 +200,7 @@ class WelcomeController: UIViewController {
     }
 
     private func setupContent() {
-        let icon = UIImageView(image: AlertControllerConfiguration.alertImage).then {
+        let icon = UIImageView(image: .appIcon).then {
             $0.contentMode = .scaleAspectFill
             $0.layer.cornerRadius = 14
             $0.layer.cornerCurve = .continuous

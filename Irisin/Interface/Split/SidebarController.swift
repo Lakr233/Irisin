@@ -271,9 +271,7 @@ class SidebarController: UIViewController {
             let name = RepositoryCenter.default.obtainImmutableRepository(withUrl: url)?.nickName ?? url.absoluteString
             self?.presentConfirmation(
                 title: "Delete Repository?",
-                message: String.LocalizationValue(
-                    String(localized: "Its packages will no longer be listed. This cannot be undone.") + "\n\n" + name
-                ),
+                message: String(localized: "Its packages will no longer be listed. This cannot be undone.") + "\n\n" + name,
                 confirmTitle: "Delete",
                 destructive: true
             ) { [weak self] in
