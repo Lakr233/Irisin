@@ -15,16 +15,16 @@ const DECISIONS = ['pass', 'needs_changes', 'needs_clarification'];
 const BLOCKING_SEVERITIES = ['Blocker', 'Major'];
 // Exactly one of these labels marks the latest review outcome of a PR.
 const VERDICT_LABELS = {
-    pass: { name: 'pr-review:pass', color: '0e8a16', description: 'Irisin Bot: all review stages passed, no Blocker/Major findings' },
-    needs_changes: { name: 'pr-review:changes', color: 'd93f0b', description: 'Irisin Bot: review requests changes' },
-    needs_clarification: { name: 'pr-review:clarify', color: 'fbca04', description: 'Irisin Bot: review needs clarification' },
-    needs_evidence: { name: 'pr-review:evidence', color: 'bfd4f2', description: 'Irisin Bot: sound so far; needs a device run or a screenshot' },
-    error: { name: 'pr-review:error', color: 'b60205', description: 'Irisin Bot: review run failed; re-run the workflow' },
+    pass: { name: 'auto-code-review:pass', color: '0e8a16', description: 'Irisin Bot: all review stages passed, no Blocker/Major findings' },
+    needs_changes: { name: 'auto-code-review:changes', color: 'd93f0b', description: 'Irisin Bot: review requests changes' },
+    needs_clarification: { name: 'auto-code-review:clarify', color: 'fbca04', description: 'Irisin Bot: review needs clarification' },
+    needs_evidence: { name: 'auto-code-review:evidence', color: 'bfd4f2', description: 'Irisin Bot: sound so far; needs a device run or a screenshot' },
+    error: { name: 'auto-code-review:error', color: 'b60205', description: 'Irisin Bot: review run failed; re-run the workflow' },
 };
 const VERDICT_LABEL_NAMES = Object.values(VERDICT_LABELS).map(label => label.name);
 // Added alongside the latest verdict label when automatic re-reviews pause.
 const LIMIT_LABEL = {
-    name: 'pr-review:limit',
+    name: 'auto-code-review:limit',
     color: '5319e7',
     description: 'Irisin Bot: automatic review paused after repeated rounds; needs maintainer or a fresh PR',
 };
@@ -38,7 +38,7 @@ function hash(value) {
 function policyDigest(workspace) {
     return hash([
         VERSION,
-        fs.readFileSync(path.join(workspace, '.github/prompts/pr-review.md'), 'utf8'),
+        fs.readFileSync(path.join(workspace, '.github/prompts/auto-code-review.md'), 'utf8'),
         fs.readFileSync(__filename, 'utf8'),
     ]);
 }
@@ -475,7 +475,7 @@ async function needsReview(github, repo, pull, env, options = {}) {
             getPullDiff: options.getPullDiff || fetchPullDiff,
         });
         if (decision.skip) return { eligible: false, reason: decision.skip };
-        // If a legacy PR hit the limit before getting pr-review:limit, select it once so
+        // If a legacy PR hit the limit before getting auto-code-review:limit, select it once so
         // prepareReview (which has write permission) can pause and label it without running Claude.
     }
     return { eligible: true };

@@ -21,4 +21,4 @@ APT package manager for custom-firmware iOS 15+ (`wiki.qaq.irisin`, default bran
 ## PR Review & Hygiene
 
 - Every PR must include `## AI assistance` and `## Self Agent Review Report` covering Stage 1 (Requirement), Stage 2 (Implementation approach), and Stage 3 (Code & Verification), enforced by `.github/workflows/pr-hygiene.yml` (see `.github/pull_request_template.md`).
-- `.github/workflows/pr-review.yml` runs an automated three-stage advisory review (`requirement → approach → code`) following `.github/prompts/pr-review.md` and manages `pr-review:*` verdict labels.
+- `.github/workflows/pr-review.yml` runs an automated three-stage advisory review (`requirement → approach → code`) following `.github/prompts/auto-code-review.md` and manages `auto-code-review:*` verdict labels.
