@@ -8,21 +8,24 @@
 # A pull request is reviewed automatically on its initial open and whenever its target branch
 # or normalized code diff actually changes (commits that only rebase, merge main-4.0, or amend
 # commit messages with an identical diff are skipped). Editing the title or description without
-# new commits does not trigger an automatic re-review (run this workflow by hand with
-# `pr_number` to re-review description-only updates). Follow-up rounds from the second follow-up
-# onward wait for a cooldown, and automatic follow-ups pause with auto-code-review:limit after
+# a diff change triggers an automatic follow-up only when the previous verdict asked for context
+# (`needs_evidence` or `needs_clarification`), bounded by cooldown from the first follow-up
+# onward; for `pass` or `needs_changes` PRs, run this workflow by hand with `pr_number` to
+# re-review description-only updates. Code follow-up rounds from the second follow-up onward
+# also wait for a cooldown, and automatic follow-ups pause with auto-code-review:limit after
 # repeated non-passing rounds or consecutive requirement/approach rejections. Drafts, bots' pull
-# requests, same-repo release/* branches, and PRs labelled bot-skip are left alone. After
-# auto-code-review:error nothing retries by itself (take the label off or run this workflow by
-# hand with the number); after auto-code-review:limit run this workflow by hand with the number
+# requests, same-repo release/* and release-* branches, and PRs labelled bot-skip are left alone.
+# After auto-code-review:error nothing retries by itself (take the label off or run this workflow
+# by hand with the number); after auto-code-review:limit run this workflow by hand with the number
 # to trigger another review.
 #
 # pull_request_target is intentionally avoided so sweeps run the default branch's code with
 # secrets without ever checking out or executing a pull request's code: PR commits are only
-# fetched and read. A pull request's `CI` workflow run inspects only the triggering PR as
-# soon as requested (avoiding cross-PR sweeps and duplicate runners); the 4-hourly fallback
-# sweep covers PRs without a `CI` run (fork PRs awaiting approval, or PRs deferred by
-# cap/cooldown).
+# fetched and read. A pull request's `CI` workflow run triggers on `opened`, `synchronize`, and
+# `reopened`, and inspects only the triggering PR as soon as requested (avoiding cross-PR sweeps
+# and duplicate runners); drafts marked ready without a new push, retargets,
+# `needs_evidence`/`needs_clarification` description updates, fork PRs awaiting approval, and
+# cap/cooldown deferrals are covered by the 4-hourly fallback sweep or manual `workflow_dispatch`.
 #
 # Needs secret ANTHROPIC_API_KEY. Optional variables: ANTHROPIC_MODEL (opus),
 # ANTHROPIC_EFFORT (high), CLAUDE_MAX_BUDGET_USD (5), REVIEW_MAX_REVIEWS_PER_SWEEP (5),
@@ -47,12 +50,13 @@ permissions: {}
 
 jobs:
   discover:
-    # `CI` also runs on pushes, manual runs, and same-repo release/* version bumps.
+    # `CI` also runs on pushes, manual runs, and same-repo release/* or release-* version bumps.
     if: >-
       github.event_name != 'workflow_run'
       || (github.event.workflow_run.event == 'pull_request'
           && !(github.event.workflow_run.head_repository.full_name == github.repository
-               && startsWith(github.event.workflow_run.head_branch, 'release/')))
+               && (startsWith(github.event.workflow_run.head_branch, 'release/')
+                   || startsWith(github.event.workflow_run.head_branch, 'release-'))))
     runs-on: ubuntu-latest
     concurrency:
       group: >-
@@ -94,7 +98,7 @@ jobs:
             await discoverReviews({ github, context, core });
 
   pr-review:
-    name: pr-review (${{ matrix.target.number }} @ ${{ matrix.target.head_sha }})
+    name: pr-review (${{ matrix.target.number }} @ ${{ matrix.target.head_sha }}/${{ matrix.target.base_id }})
     needs: discover
     if: needs.discover.outputs.targets != '' && needs.discover.outputs.targets != '[]'
     runs-on: ubuntu-latest
