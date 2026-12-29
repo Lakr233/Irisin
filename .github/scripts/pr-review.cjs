@@ -22,6 +22,7 @@ const VERDICT_LABELS = {
     error: { name: 'auto-code-review:error', color: 'b60205', description: 'Irisin Bot: review run failed; re-run the workflow' },
 };
 const VERDICT_LABEL_NAMES = Object.values(VERDICT_LABELS).map(label => label.name);
+const AWAITING_CONTEXT_VERDICTS = new Set(['needs_evidence', 'needs_clarification']);
 // Added alongside the latest verdict label when automatic re-reviews pause.
 const LIMIT_LABEL = {
     name: 'auto-code-review:limit',
@@ -30,6 +31,9 @@ const LIMIT_LABEL = {
 };
 const LIMIT_MARKER = '<!-- irisin-pr-review:limit -->';
 const META_PATTERN = /<!-- irisin-pr-review-meta:(\{[^\n]*\}) -->/;
+const HUNK_HEADER_PATTERN = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@(.*)$/;
+const ACTIVE_JOB_PATTERN = /^pr-review \((\d+)(?:\s*@\s*([a-f0-9]{7,40})(?:\/([a-f0-9]{6,16}))?)?\)/i;
+const ACTIVE_RUN_STATUSES = new Set(['queued', 'in_progress', 'waiting', 'pending']);
 
 function hash(value) {
     return createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -66,11 +70,22 @@ function contextId(pull) {
     return hash([pull.base_ref, pull.title, pull.body]).slice(0, 16);
 }
 
-// Hashes file headers, full hunk headers (including line positions), surrounding context
-// lines, and changed lines from a standard unified=3 diff (ignoring index blob SHAs) so
-// commit-message amends and rebases on unrelated base changes hash identically, while moved
-// edits—even between identical surrounding blocks—never collide. Returns null for binary
-// diffs so binary replacements are never falsely deduplicated.
+function baseRefDigest(ref) {
+    return hash(String(ref || '')).slice(0, 6);
+}
+
+function normalizeHunkHeader(line) {
+    const match = HUNK_HEADER_PATTERN.exec(line);
+    return match ? `@@${match[1]}` : line;
+}
+
+// Hashes file headers, enclosing hunk context headings (without absolute line numbers),
+// surrounding context lines, and changed lines from a standard unified=3 diff (ignoring index
+// blob SHAs) so commit-message amends, rebases, and Update-branch merges on main-4.0 hash
+// identically even when upstream changes shift hunk line numbers. Trade-off (similar to
+// `git patch-id`): moving an identical edit between identical 3-line contexts under the same
+// enclosing heading (e.g. methods of one Swift type) hashes identically. Returns null for
+// binary diffs so binary replacements are never falsely deduplicated.
 function diffDigest(diff) {
     const kept = [];
     let inHunks = false;
@@ -82,14 +97,16 @@ function diffDigest(diff) {
             if (line.startsWith('Binary files ') || line.startsWith('GIT binary patch')) return null;
             if (line.startsWith('@@ ')) {
                 inHunks = true;
-                kept.push(line);
+                kept.push(normalizeHunkHeader(line));
             } else if (line.startsWith('index ') || line.startsWith('similarity index ')
                 || line.startsWith('dissimilarity index ')) {
                 continue;
             } else if (line.length > 0) {
                 kept.push(line);
             }
-        } else if (line.startsWith('@@ ') || line.startsWith(' ') || line.startsWith('+')
+        } else if (line.startsWith('@@ ')) {
+            kept.push(normalizeHunkHeader(line));
+        } else if (line.startsWith(' ') || line.startsWith('+')
             || line.startsWith('-') || line.startsWith('\\')) {
             kept.push(line);
         }
@@ -171,13 +188,11 @@ function hasReview(reviews, snapshot) {
     );
 }
 
-// For explicit manual retries (where an earlier review already carries the same input_id),
-// reject publication only if another bot review landed after preparation ran.
-function hasCompetingReview(reviews, snapshot) {
+function competingReviews(reviews, snapshot) {
     const prevId = snapshot.previous_review?.id ?? null;
     const prevTs = snapshot.previous_review?.submitted_at
         ? Date.parse(snapshot.previous_review.submitted_at) : null;
-    return reviews.some(review => {
+    return reviews.filter(review => {
         if (prevId !== null && review.id === prevId) return false;
         if (prevId !== null && typeof review.id === 'number') return review.id > prevId;
         if (prevTs !== null) {
@@ -188,15 +203,41 @@ function hasCompetingReview(reviews, snapshot) {
     });
 }
 
+// For explicit manual retries (where an earlier review already carries the same input_id),
+// reject publication only if another bot review landed after preparation ran.
+function hasCompetingReview(reviews, snapshot) {
+    return competingReviews(reviews, snapshot).length > 0;
+}
+
+function hasSameHeadReview(reviews, snapshot) {
+    return reviews.some(review => {
+        if (review.commit_id !== snapshot.pull.head_sha) return false;
+        const meta = parseReviewMeta(review);
+        if (!meta.verdict) return false;
+        return !meta.base_ref || meta.base_ref === snapshot.pull.base_ref;
+    });
+}
+
 function isBotAuthor(user) {
     return user?.type === 'Bot' || Boolean(user?.login && user.login.endsWith('[bot]'));
 }
 
-function skipReason(pull, { skipErrorLabel = false, skipLimitLabel = false } = {}) {
+function isReleaseBranchPull(pull) {
+    const headRepo = pull.head?.repo?.full_name;
+    const baseRepo = pull.base?.repo?.full_name;
+    return Boolean(headRepo && baseRepo && headRepo === baseRepo && /^release[-/]/.test(pull.head?.ref || ''));
+}
+
+function skipReason(pull, {
+    skipErrorLabel = false, skipLimitLabel = false, skipReleaseBranch = false,
+} = {}) {
     if (pull.state !== 'open') return 'PR is no longer open';
     if (pull.draft) return 'PR is a draft';
     if (isBotAuthor(pull.user)) return 'PR author is a bot';
     if (pull.labels?.some(label => label.name === 'bot-skip')) return 'PR has bot-skip label';
+    if (skipReleaseBranch && isReleaseBranchPull(pull)) {
+        return `PR is from release branch (${pull.head.ref})`;
+    }
     if (skipErrorLabel && pull.labels?.some(label => label.name === VERDICT_LABELS.error.name)) {
         return `PR has ${VERDICT_LABELS.error.name} label`;
     }
@@ -276,10 +317,11 @@ function checkLimit(reviews, { maxRounds = DEFAULT_MAX_ROUNDS, maxStage12 = DEFA
     return null;
 }
 
-// Cooldown applies starting from the second follow-up (reviews.length >= 2) so the first
-// fix cycle stays immediate while rapid push loops are paced.
-function cooldownReason(reviews, cooldownMinutes, nowMs = Date.now()) {
-    if (!cooldownMinutes || reviews.length < 2) return null;
+// Cooldown applies starting from the second follow-up (reviews.length >= 2) on new commits
+// or retargets so the first fix cycle stays immediate, and from the first follow-up
+// (reviews.length >= 1) on same-head description updates so rapid edit loops are paced.
+function cooldownReason(reviews, cooldownMinutes, nowMs = Date.now(), { sameHead = false } = {}) {
+    if (!cooldownMinutes || reviews.length < (sameHead ? 1 : 2)) return null;
     const latestTs = Date.parse(reviews[0].submitted_at || reviews[0].created_at || '');
     if (!Number.isFinite(latestTs)) return null;
     const remainingMs = cooldownMinutes * 60_000 - (nowMs - latestTs);
@@ -420,35 +462,165 @@ async function fetchPullDiff(github, request, core) {
     }
 }
 
+async function listActiveReviewTargets(github, repo, {
+    currentRunId = null, workflowId = 'pr-review.yml', core,
+} = {}) {
+    const active = new Map();
+    if (!github?.rest?.actions?.listWorkflowRuns || !github?.rest?.actions?.listJobsForWorkflowRun) {
+        return active;
+    }
+    try {
+        const seenRunIds = new Set();
+        const runs = [];
+        for (const status of ['in_progress', 'queued']) {
+            const { data } = await github.rest.actions.listWorkflowRuns({
+                ...repo,
+                workflow_id: workflowId,
+                status,
+                per_page: 30,
+            });
+            for (const run of data?.workflow_runs || []) {
+                if (run.id === currentRunId || seenRunIds.has(run.id)) continue;
+                if (!ACTIVE_RUN_STATUSES.has(run.status)) continue;
+                seenRunIds.add(run.id);
+                runs.push(run);
+            }
+        }
+        for (const run of runs) {
+            const { data: jobData } = await github.rest.actions.listJobsForWorkflowRun({
+                ...repo,
+                run_id: run.id,
+                per_page: 100,
+            });
+            for (const job of jobData?.jobs || []) {
+                if (!ACTIVE_RUN_STATUSES.has(job.status)) continue;
+                const match = ACTIVE_JOB_PATTERN.exec(job.name || '');
+                if (!match) continue;
+                const prNumber = Number(match[1]);
+                const sha = match[2] ? match[2].toLowerCase() : null;
+                const baseId = match[3] ? match[3].toLowerCase() : null;
+                if (!active.has(prNumber)) active.set(prNumber, []);
+                active.get(prNumber).push({ sha, baseId });
+            }
+        }
+    } catch (error) {
+        core?.info?.(`Could not inspect active PR Review runs: ${error.message}`);
+    }
+    return active;
+}
+
+function isAlreadyActive(activeTargets, pull) {
+    const entries = activeTargets?.get(pull.number);
+    if (!entries) return false;
+    const headSha = String(pull.head?.sha || '').toLowerCase();
+    const baseId = baseRefDigest(pull.base?.ref);
+    for (const entry of entries) {
+        if (entry === null) return true;
+        if (typeof entry === 'string') {
+            if (headSha && headSha.startsWith(entry)) return true;
+            continue;
+        }
+        const shaMatches = entry.sha === null || (headSha && headSha.startsWith(entry.sha));
+        const baseMatches = entry.baseId === null || entry.baseId === undefined || entry.baseId === baseId;
+        if (shaMatches && baseMatches) return true;
+    }
+    return false;
+}
+
+async function findWorkflowRunPulls(github, repo, workflowRun, core) {
+    const prNumbers = [...new Set(
+        (workflowRun?.pull_requests || [])
+            .map(item => parsePullNumber(item?.number))
+            .filter(Boolean),
+    )];
+    if (prNumbers.length) {
+        const pulls = [];
+        for (const pullNumber of prNumbers) {
+            try {
+                const { data: pull } = await github.rest.pulls.get({ ...repo, pull_number: pullNumber });
+                pulls.push(pull);
+            } catch (error) {
+                core?.info?.(`Could not fetch triggering PR #${pullNumber}: ${error.message}`);
+            }
+        }
+        return pulls;
+    }
+
+    const headBranch = workflowRun?.head_branch;
+    const headRepoFull = workflowRun?.head_repository?.full_name || '';
+    const headOwner = workflowRun?.head_repository?.owner?.login || headRepoFull.split('/')[0] || '';
+    const headSha = workflowRun?.head_sha || '';
+
+    if (headOwner && headBranch) {
+        const matched = await github.paginate(github.rest.pulls.list, {
+            ...repo,
+            state: 'open',
+            head: `${headOwner}:${headBranch}`,
+            per_page: 100,
+        });
+        if (matched.length) return matched;
+    }
+
+    if (headSha) {
+        const openPulls = await github.paginate(github.rest.pulls.list, {
+            ...repo,
+            state: 'open',
+            sort: 'updated',
+            direction: 'desc',
+            per_page: 100,
+        });
+        return openPulls.filter(pull => pull.head?.sha === headSha);
+    }
+
+    return [];
+}
+
+function reviewTarget(pull) {
+    return {
+        number: pull.number,
+        head_sha: String(pull.head?.sha || '').slice(0, 7).toLowerCase(),
+        base_id: baseRefDigest(pull.base?.ref),
+    };
+}
+
 async function evaluateAutoSkip({ github, request, core, pull, snapshot, reviews, limits, nowMs, getPullDiff }) {
     const latest = reviews[0];
     if (!latest) return { skip: null, limit: null };
     const latestMeta = parseReviewMeta(latest);
     const sameHead = latest.commit_id === snapshot.pull.head_sha;
     const targetChanged = Boolean(latestMeta.base_ref && latestMeta.base_ref !== snapshot.pull.base_ref);
+    const awaitingContext = AWAITING_CONTEXT_VERDICTS.has(latestMeta.verdict)
+        && Boolean(latestMeta.ctx) && latestMeta.ctx !== contextId(snapshot.pull);
 
-    if (latestMeta.verdict === 'pass' && !targetChanged) {
-        if (sameHead) return { skip: 'PR already passed review on this commit', limit: null };
-        if (latestMeta.diff) {
+    if (!targetChanged && !awaitingContext) {
+        // Same commit: skip title/description edits unless the previous verdict asked for context.
+        // Legacy unstructured reviews (verdict === null) remain context for a first structured review.
+        if (sameHead && latestMeta.verdict) {
+            const msg = latestMeta.verdict === 'pass'
+                ? 'PR already passed review on this commit'
+                : 'PR has no new commits since the last review';
+            return { skip: msg, limit: null };
+        }
+
+        // Different commit (e.g. rebase, merge main-4.0, or commit-message amend):
+        // skip whenever the normalized diff is unchanged.
+        if (!sameHead && latestMeta.diff) {
             const diff = await getPullDiff(github, request, core);
             if (diff !== null && diffDigest(diff) === latestMeta.diff) {
-                return { skip: 'PR already passed review with an identical diff', limit: null };
+                const msg = latestMeta.verdict === 'pass'
+                    ? 'PR already passed review with an identical diff'
+                    : 'PR diff is unchanged since the last review';
+                return { skip: msg, limit: null };
             }
-        }
-    }
-
-    if (latestMeta.verdict !== 'pass' && !sameHead && latestMeta.diff
-        && latestMeta.ctx && latestMeta.ctx === contextId(snapshot.pull)) {
-        const diff = await getPullDiff(github, request, core);
-        if (diff !== null && diffDigest(diff) === latestMeta.diff) {
-            return { skip: 'PR diff and description are unchanged since the last review', limit: null };
         }
     }
 
     const limit = checkLimit(reviews, limits);
     if (limit) return { skip: null, limit };
 
-    const cooldown = cooldownReason(reviews, limits.cooldownMinutes, nowMs);
+    const cooldown = cooldownReason(reviews, limits.cooldownMinutes, nowMs, {
+        sameHead: sameHead && !targetChanged,
+    });
     if (cooldown) return { skip: cooldown, limit: null };
 
     return { skip: null, limit: null };
@@ -459,15 +631,19 @@ async function needsReview(github, repo, pull, env, options = {}) {
     const reason = skipReason(pull, {
         skipErrorLabel: options.skipErrorLabel ?? !manual,
         skipLimitLabel: options.skipLimitLabel ?? !manual,
+        skipReleaseBranch: options.skipReleaseBranch ?? !manual,
     });
     if (reason) return { eligible: false, reason };
     const snapshot = { pull: snapshotPull(pull) };
     if (!hasValidShas(snapshot.pull)) return { eligible: false, reason: 'invalid review commit SHA' };
+    if (!manual && isAlreadyActive(options.activeTargets, pull)) {
+        return { eligible: false, reason: 'PR review is already in progress for this commit' };
+    }
     snapshot.input_id = inputId(snapshot.pull);
     const request = { ...repo, pull_number: pull.number };
     const reviews = await listBotReviews(github, request, env);
     if (!manual) {
-        if (hasReview(reviews, snapshot)) return { eligible: false, reason: 'these inputs have already been reviewed' };
+        if (hasReview(reviews.slice(0, 1), snapshot)) return { eligible: false, reason: 'these inputs have already been reviewed' };
         const limits = reviewLimits(env);
         const decision = await evaluateAutoSkip({
             github, request, core: options.core, pull, snapshot, reviews, limits,
@@ -481,7 +657,9 @@ async function needsReview(github, repo, pull, env, options = {}) {
     return { eligible: true };
 }
 
-async function discoverReviews({ github, context, core, env = process.env, nowMs, getPullDiff }) {
+async function discoverReviews({
+    github, context, core, env = process.env, nowMs, getPullDiff, getActiveTargets,
+}) {
     const rawTarget = env.PR_NUMBER === undefined || env.PR_NUMBER === null ? '' : String(env.PR_NUMBER).trim();
 
     if (rawTarget) {
@@ -489,37 +667,75 @@ async function discoverReviews({ github, context, core, env = process.env, nowMs
         if (!pullNumber) throw new Error('Invalid PR number');
         const { data: pull } = await github.rest.pulls.get({ ...context.repo, pull_number: pullNumber });
         const check = await needsReview(github, context.repo, pull, env, {
-            manual: true, skipErrorLabel: false, skipLimitLabel: false, core, nowMs, getPullDiff,
+            manual: true, skipErrorLabel: false, skipLimitLabel: false, skipReleaseBranch: false,
+            core, nowMs, getPullDiff,
         });
         const prs = check.eligible ? [pull.number] : [];
+        const targets = check.eligible ? [reviewTarget(pull)] : [];
         core.info(check.eligible
             ? `Selected PR #${pull.number} for manual review.`
             : `Skipping PR #${pull.number}: ${check.reason}.`);
         core.setOutput('prs', JSON.stringify(prs));
-        return { prs, skipped: check.eligible ? [] : [{ number: pull.number, reason: check.reason }] };
+        core.setOutput('targets', JSON.stringify(targets));
+        return { prs, targets, skipped: check.eligible ? [] : [{ number: pull.number, reason: check.reason }] };
     }
 
     const limit = parsePositiveInt(env.MAX_REVIEWS_PER_SWEEP, DEFAULT_MAX_REVIEWS, 'MAX_REVIEWS_PER_SWEEP');
-    const pulls = await github.paginate(github.rest.pulls.list, {
-        ...context.repo,
-        state: 'open',
-        sort: 'updated',
-        direction: 'desc',
-        per_page: 100,
-    });
+    let pulls;
+    const workflowRun = context.eventName === 'workflow_run' ? context.payload?.workflow_run : null;
+    if (workflowRun) {
+        if (workflowRun.event && workflowRun.event !== 'pull_request') {
+            core.info(`Ignoring workflow_run from non-PR event: ${workflowRun.event}.`);
+            core.setOutput('prs', '[]');
+            core.setOutput('targets', '[]');
+            return { prs: [], targets: [], skipped: [] };
+        }
+        pulls = await findWorkflowRunPulls(github, context.repo, workflowRun, core);
+    } else {
+        pulls = await github.paginate(github.rest.pulls.list, {
+            ...context.repo,
+            state: 'open',
+            sort: 'updated',
+            direction: 'desc',
+            per_page: 100,
+        });
+    }
+
+    let activeTargets = null;
+    const loadActiveTargets = async () => {
+        if (activeTargets !== null) return activeTargets;
+        activeTargets = getActiveTargets
+            ? await getActiveTargets()
+            : await listActiveReviewTargets(github, context.repo, {
+                currentRunId: context.runId ?? null,
+                core,
+            });
+        return activeTargets;
+    };
 
     const prs = [];
+    const targets = [];
     const skipped = [];
     for (const pull of pulls) {
         if (prs.length >= limit) {
             core.info(`Reached sweep cap (${limit}); remaining open PRs will be checked on the next run.`);
             break;
         }
+        const quickSkip = skipReason(pull, {
+            skipErrorLabel: true, skipLimitLabel: true, skipReleaseBranch: true,
+        });
+        if (quickSkip) {
+            skipped.push({ number: pull.number, reason: quickSkip });
+            continue;
+        }
+        const active = await loadActiveTargets();
         const check = await needsReview(github, context.repo, pull, env, {
-            manual: false, skipErrorLabel: true, skipLimitLabel: true, core, nowMs, getPullDiff,
+            manual: false, skipErrorLabel: true, skipLimitLabel: true, skipReleaseBranch: true,
+            activeTargets: active, core, nowMs, getPullDiff,
         });
         if (check.eligible) {
             prs.push(pull.number);
+            targets.push(reviewTarget(pull));
             core.info(`Selected PR #${pull.number} for review.`);
         } else {
             skipped.push({ number: pull.number, reason: check.reason });
@@ -528,7 +744,8 @@ async function discoverReviews({ github, context, core, env = process.env, nowMs
 
     if (!prs.length) core.info('No open PRs need review.');
     core.setOutput('prs', JSON.stringify(prs));
-    return { prs, skipped };
+    core.setOutput('targets', JSON.stringify(targets));
+    return { prs, targets, skipped };
 }
 
 async function prepareReview({ github, context, core, env = process.env, nowMs, getPullDiff }) {
@@ -538,7 +755,9 @@ async function prepareReview({ github, context, core, env = process.env, nowMs, 
     const manual = env.MANUAL_RUN === 'true' || env.RETRY_ERROR === 'true';
     // Another run's review of this pull request may have failed or paused since the sweep
     // selected it; only a run by hand for this pull request retries after error or limit.
-    const reason = skipReason(pull, { skipErrorLabel: !manual, skipLimitLabel: !manual });
+    const reason = skipReason(pull, {
+        skipErrorLabel: !manual, skipLimitLabel: !manual, skipReleaseBranch: !manual,
+    });
     if (reason) return skip(core, reason);
 
     const digest = policyDigest(env.GITHUB_WORKSPACE);
@@ -555,7 +774,7 @@ async function prepareReview({ github, context, core, env = process.env, nowMs, 
     const reviews = allReviews.filter(review => !isLimitNotice(review));
 
     if (!manual) {
-        if (hasReview(reviews, snapshot)) return skip(core, 'these inputs have already been reviewed');
+        if (hasReview(reviews.slice(0, 1), snapshot)) return skip(core, 'these inputs have already been reviewed');
         const limits = reviewLimits(env);
         const decision = await evaluateAutoSkip({
             github, request, core, pull, snapshot, reviews, limits,
@@ -857,15 +1076,21 @@ async function publishReview({
         || !['initial', 'follow_up_context', 'follow_up_commits'].includes(snapshot.mode)) {
         throw new Error('Invalid or modified review context');
     }
-    const staleReason = pull => skipReason(pull)
-        ?? (inputId(snapshotPull(pull)) !== snapshot.input_id ? 'PR inputs changed during review' : null);
+    const staleReason = pull => {
+        const ineligible = skipReason(pull);
+        if (ineligible) return ineligible;
+        if (pull.head?.sha !== snapshot.pull.head_sha) return 'PR head commit changed during review';
+        if (pull.base?.ref !== snapshot.pull.base_ref) return 'PR target branch changed during review';
+        return null;
+    };
     const { data: live } = await github.rest.pulls.get(request);
     const reason = staleReason(live);
     if (reason) return skip(core, reason);
     const existingReviews = await listBotReviews(github, request, env);
+    const competing = competingReviews(existingReviews, snapshot);
     const duplicate = snapshot.manual
-        ? hasCompetingReview(existingReviews, snapshot)
-        : hasReview(existingReviews, snapshot);
+        ? competing.length > 0
+        : (hasReview(competing, snapshot) || hasSameHeadReview(competing, snapshot));
     if (duplicate) {
         return skip(core, 'these inputs have already been reviewed');
     }
@@ -915,12 +1140,14 @@ async function publishReview({
 }
 
 // Runs only when a review of these inputs failed. A newer run (new commits or
-// description) owns the label instead, so stale failures leave it alone.
+// retargeting) owns the label instead, so stale failures leave it alone.
 async function markReviewError({ github, context, core, env = process.env }) {
     const request = requestContext(context, env);
     const snapshot = JSON.parse(fs.readFileSync(env.REVIEW_CONTEXT_PATH, 'utf8'));
     const { data: live } = await github.rest.pulls.get(request);
-    if (skipReason(live) || inputId(snapshotPull(live)) !== snapshot.input_id) {
+    if (skipReason(live)
+        || live.head?.sha !== snapshot.pull.head_sha
+        || live.base?.ref !== snapshot.pull.base_ref) {
         return skip(core, 'PR inputs changed since the failed review');
     }
     await syncVerdictLabel(github, request, core, live.labels, 'error');
@@ -928,8 +1155,9 @@ async function markReviewError({ github, context, core, env = process.env }) {
 }
 
 module.exports = {
-    VERDICT_LABELS, LIMIT_LABEL, LIMIT_MARKER, inputId, contextId, diffDigest, marker, metaMarker,
-    parseReviewMeta, botReviews, hasReview, hasCompetingReview, checkLimit, cooldownReason, renderLimitNotice,
+    VERDICT_LABELS, LIMIT_LABEL, LIMIT_MARKER, inputId, contextId, baseRefDigest, diffDigest, marker, metaMarker,
+    parseReviewMeta, botReviews, hasReview, hasSameHeadReview, hasCompetingReview, isReleaseBranchPull,
+    listActiveReviewTargets, isAlreadyActive, checkLimit, cooldownReason, renderLimitNotice,
     discoverReviews, prepareReview, validateResult, verdict, changedLines, readDiff, readContextDiff,
     renderReview, publishReview, markReviewError,
 };
