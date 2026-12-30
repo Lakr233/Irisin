@@ -40,6 +40,12 @@ final class BootstrapInstallController: UIViewController {
         case failed(String)
     }
 
+    private static let bytes = ByteCountFormatter().then {
+        $0.countStyle = .file
+        // "0 KB" before the first byte, not "Zero KB"
+        $0.allowsNonnumericFormatting = false
+    }
+
     private let manifest: BootstrapManifest
     private var state = State.running
     private var step = Step.repositories
@@ -83,15 +89,15 @@ final class BootstrapInstallController: UIViewController {
         switch row {
         case .downloaded:
             let amount = transfer.map { transfer in
-                let done = ByteCountFormatter.string(fromByteCount: transfer.completed, countStyle: .file)
-                let total = ByteCountFormatter.string(fromByteCount: transfer.total, countStyle: .file)
+                let done = Self.bytes.string(fromByteCount: transfer.completed)
+                let total = Self.bytes.string(fromByteCount: transfer.total)
                 return String(localized: "\(done) of \(total)")
             }
             return value(String(localized: "Downloaded"), amount, in: table, at: indexPath)
         case .speed:
             let speed = transfer.flatMap { transfer in
                 step == .download && state == .running
-                    ? String(localized: "\(ByteCountFormatter.string(fromByteCount: transfer.speed, countStyle: .file))/s")
+                    ? String(localized: "\(Self.bytes.string(fromByteCount: transfer.speed))/s")
                     : nil
             }
             return value(String(localized: "Speed"), speed, in: table, at: indexPath)
