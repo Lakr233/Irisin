@@ -86,15 +86,21 @@ struct BootstrapManifestTests {
         #expect(missing(["any": "0.1", "pinned": "2.1"]) == ["pinned"])
     }
 
-    /// The versions stay; one the next manifest no longer names is let go, and
-    /// what the user blocked never is.
+    /// A block a manifest put there goes when a later one has no version for
+    /// the package. The user's own stays, also on a package a manifest named.
     @Test func versionsAskedForBlockUpdates() {
-        let first = BootstrapManifest(packages: [
-            .init(identity: "any"), .init(identity: "a", version: "1"), .init(identity: "b", version: "1"),
-        ])
-        #expect(first.blockedUpdates(from: ["user", "a"], after: nil) == ["user", "a", "b"])
-        let second = BootstrapManifest(packages: [.init(identity: "a"), .init(identity: "b", version: "2")])
-        #expect(second.blockedUpdates(from: ["user", "a", "b"], after: first) == ["user", "b"])
+        var blocked = ["user", "a"]
+        var own: [String] = []
+        BootstrapManifest(packages: [
+            .init(identity: "any"), .init(identity: "a", version: "1"),
+            .init(identity: "b", version: "1"), .init(identity: "c", version: "1"),
+        ]).blockUpdates(in: &blocked, own: &own)
+        #expect(blocked == ["user", "a", "b", "c"])
+        #expect(own == ["b", "c"])
+        BootstrapManifest(packages: [.init(identity: "a"), .init(identity: "b"), .init(identity: "c", version: "2")])
+            .blockUpdates(in: &blocked, own: &own)
+        #expect(blocked == ["user", "a", "c"])
+        #expect(own == ["c"])
     }
 
     /// What is on disk is read back at the next launch to tell a manifest

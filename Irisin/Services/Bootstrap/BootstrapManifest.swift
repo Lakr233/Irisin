@@ -77,12 +77,15 @@ nonisolated struct BootstrapManifest: Codable, Equatable {
         packages.filter { !$0.isSatisfied(by: installedVersion($0.identity)) }
     }
 
-    /// The blocked updates once the device has all of this: the packages with
-    /// a version stay at it, and one only `previous` had a version for is
-    /// free again. What the user blocked is left alone.
-    func blockedUpdates(from blocked: [String], after previous: BootstrapManifest?) -> [String] {
+    /// Keeps the packages named with a version from being updated, once the
+    /// device has all of this. `own` is which of the `blocked` updates a
+    /// manifest put there: one this manifest has no version for any more is
+    /// free again, and what the user blocked never is.
+    func blockUpdates(in blocked: inout [String], own: inout [String]) {
         let pinned = packages.filter { $0.version != nil }.map(\.identity)
-        let released = Set((previous?.packages ?? []).filter { $0.version != nil }.map(\.identity)).subtracting(pinned)
-        return (blocked.filter { !released.contains($0) } + pinned).uniqued()
+        blocked.removeAll { own.contains($0) && !pinned.contains($0) }
+        let added = pinned.filter { !blocked.contains($0) }
+        blocked += added
+        own = own.filter(pinned.contains) + added
     }
 }

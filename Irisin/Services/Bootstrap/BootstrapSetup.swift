@@ -26,6 +26,8 @@ enum BootstrapSetup {
         key: "bootstrap.carriedOutManifest",
         defaultValue: nil
     )
+    /// The blocked updates that are a manifest's and not the user's.
+    private static let blockedStore = Stored<[String]>(key: "bootstrap.blockedUpdates", defaultValue: [])
     private static var isLoaded = false
     private static var subscription: AnyCancellable?
 
@@ -48,11 +50,7 @@ enum BootstrapSetup {
     /// unblocks one afterwards is not overruled.
     static func settle() {
         guard let manifest = pending, missingPackages(of: manifest).isEmpty else { return }
-        let center = PackageCenter.default
-        center.blockedUpdateTable = manifest.blockedUpdates(
-            from: center.blockedUpdateTable,
-            after: carriedOutStore.wrappedValue
-        )
+        manifest.blockUpdates(in: &PackageCenter.default.blockedUpdateTable, own: &blockedStore.wrappedValue)
         carriedOutStore.wrappedValue = manifest
         pending = nil
         subscription = nil
@@ -114,14 +112,18 @@ enum BootstrapSetup {
             .sorted()
     }
 
-    /// The build to install: the version asked for, or the newest.
+    /// The build to install: the version asked for, or the newest. From a
+    /// recommended repository when one has it: another with a higher version of
+    /// the same identifier is not where the jailbreak expects it from.
     private static func offer(of package: BootstrapManifest.Package) -> Package? {
         let center = PackageCenter.default
-        let offers = center.obtainPackageSummary(with: package.identity).values
-        guard let version = package.version else {
-            return center.newestPackage(of: Array(offers))
+        var offers = Array(center.obtainPackageSummary(with: package.identity).values)
+        if let version = package.version {
+            offers = offers.compactMap { center.trim(package: $0, toVersion: version) }
         }
-        return center.newestPackage(of: offers.compactMap { center.trim(package: $0, toVersion: version) })
+        let recommended = Set(RecommendedRepositories.lines.compactMap(RepositorySource.init(line:)).map(\.url))
+        return center.newestPackage(of: offers.filter { $0.repoRef.map(recommended.contains) == true })
+            ?? center.newestPackage(of: offers)
     }
 
     private static func solve(_ manifest: BootstrapManifest) async -> String? {
