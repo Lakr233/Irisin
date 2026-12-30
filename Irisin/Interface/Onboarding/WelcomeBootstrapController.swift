@@ -19,15 +19,16 @@ final class WelcomeBootstrapController: UIViewController, UITableViewDelegate {
     private var asking: Task<Void, Never>?
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
 
-    private lazy var dataSource = UITableViewDiffableDataSource<Int, String>(
+    private lazy var dataSource = UITableViewDiffableDataSource<Int, BootstrapManifest.Package>(
         tableView: tableView
-    ) { table, indexPath, identity in
+    ) { table, indexPath, package in
         let cell = table.dequeueReusableCell(withIdentifier: "package", for: indexPath)
         var content = UIListContentConfiguration.cell()
         content.image = .packageDefaultIcon
         content.imageProperties.maximumSize = CGSize(width: 32, height: 32)
         content.imageProperties.cornerRadius = 7
-        content.text = identity
+        content.text = package.identity
+        content.secondaryText = package.version
         cell.contentConfiguration = content
         return cell
     }
@@ -72,7 +73,7 @@ final class WelcomeBootstrapController: UIViewController, UITableViewDelegate {
         tableView.dataSource = dataSource
         tableView.delegate = self
 
-        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+        var snapshot = NSDiffableDataSourceSnapshot<Int, BootstrapManifest.Package>()
         snapshot.appendSections([0])
         snapshot.appendItems(BootstrapSetup.missingPackages(of: manifest))
         dataSource.apply(snapshot, animatingDifferences: false)

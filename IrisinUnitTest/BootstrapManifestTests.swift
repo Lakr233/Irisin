@@ -23,80 +23,84 @@ struct BootstrapManifestTests {
         let file = directory.appendingPathComponent("bootstrap-list-managed.plist")
         let content = try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil)
         let lists = try #require(content as? [String: [String]])
-        #expect(lists == ["repositories": [], "packages": []])
+        #expect(lists == ["packages": []])
         #expect(BootstrapManifest.read(in: directory, majorVersion: 17) == nil)
     }
 
-    @Test func readsBothLists() throws {
-        let manifest = try #require(try read([
-            "repositories": [["source": "deb https://a.example 2000 main"], ["source": "https://b.example/"]],
-            "packages": [["identity": "Com.Example.Tweak"], ["identity": "tool"], ["identity": "tool"]],
-        ]))
-        #expect(manifest.repositories.map(\.line) == ["deb https://a.example 2000 main", "https://b.example"])
-        #expect(manifest.packages == ["com.example.tweak", "tool"])
+    @Test func readsPackagesAndTheirVersions() throws {
+        let manifest = try #require(try read(["packages": [
+            ["identity": "Com.Example.Tweak", "version": "1:2.0-1"],
+            ["identity": "tool"],
+            ["identity": "tool", "version": "9"],
+        ]]))
+        #expect(manifest.packages == [
+            .init(identity: "com.example.tweak", version: "1:2.0-1"),
+            .init(identity: "tool"),
+        ])
     }
 
-    @Test func eitherListMayBeLeftOut() throws {
-        #expect(try read(["packages": [["identity": "tool"]]])?.packages == ["tool"])
-        #expect(try read(["repositories": [["source": "https://a.example"]]])?.repositories.count == 1)
-    }
-
+    /// One package may stay at a version of its own on each system.
     @Test func entriesKeepToTheirSystemVersions() throws {
-        let file: [String: Any] = [
-            "repositories": [
-                ["source": "https://old.example", "maximumSystemVersion": 16],
-                ["source": "https://new.example", "minimumSystemVersion": 17],
-            ],
-            "packages": [["identity": "old", "maximumSystemVersion": 16], ["identity": "both"]],
-        ]
-        let old = try #require(try read(file, majorVersion: 16))
-        #expect(old.repositories.map(\.line) == ["https://old.example"])
-        #expect(old.packages == ["old", "both"])
-        let new = try #require(try read(file, majorVersion: 17))
-        #expect(new.repositories.map(\.line) == ["https://new.example"])
-        #expect(new.packages == ["both"])
+        let file: [String: Any] = ["packages": [
+            ["identity": "hook", "version": "1.0", "maximumSystemVersion": 16],
+            ["identity": "hook", "version": "2.0", "minimumSystemVersion": 17],
+            ["identity": "both"],
+        ]]
+        #expect(try read(file, majorVersion: 16)?.packages
+            == [.init(identity: "hook", version: "1.0"), .init(identity: "both")])
+        #expect(try read(file, majorVersion: 17)?.packages
+            == [.init(identity: "hook", version: "2.0"), .init(identity: "both")])
     }
 
     /// An entry for another system is not part of what this device was asked:
-    /// editing it does not make the manifest a new one here.
-    @Test func editsForOtherSystemsLeaveTheManifestTheSame() throws {
+    /// editing it does not make the manifest a new one here. A version is.
+    @Test func whatMakesAManifestNew() throws {
         let before = try read(["packages": [["identity": "tool"]]])
         let after = try read(["packages": [["identity": "tool"], ["identity": "old", "maximumSystemVersion": 15]]])
         #expect(before == after)
         #expect(try read(["packages": [["identity": "tool"], ["identity": "more"]]]) != before)
+        #expect(try read(["packages": [["identity": "tool", "version": "1.0"]]]) != before)
     }
 
     @Test func nothingToDoReadsAsNoManifest() throws {
         #expect(try read(nil) == nil)
-        #expect(try read(["repositories": [Any](), "packages": [Any]()]) == nil)
+        #expect(try read([String: Any]()) == nil)
+        #expect(try read(["packages": [Any]()]) == nil)
         #expect(try read(["packages": [["identity": "old", "maximumSystemVersion": 15]]]) == nil)
         #expect(try read(Data("not a list".utf8)) == nil)
         #expect(try read(["packages": ["tool"]]) == nil)
     }
 
-    @Test func malformedSourceIsLeftOut() throws {
-        let manifest = try read(["repositories": [["source": "deb https://a.example 2000"], ["source": "https://b.example"]]])
-        #expect(manifest?.repositories.map(\.line) == ["https://b.example"])
+    /// Any version of a package named without one will do; one named with a
+    /// version is missing at every other, newer included.
+    @Test func missingIsWhatTheDeviceDoesNotHaveAsAsked() {
+        let manifest = BootstrapManifest(packages: [
+            .init(identity: "any"), .init(identity: "pinned", version: "2.0"),
+        ])
+        func missing(_ installed: [String: String]) -> [String] {
+            manifest.missing { installed[$0] }.map(\.identity)
+        }
+        #expect(missing([:]) == ["any", "pinned"])
+        #expect(missing(["any": "0.1", "pinned": "2.0"]) == [])
+        #expect(missing(["any": "0.1", "pinned": "1.9"]) == ["pinned"])
+        #expect(missing(["any": "0.1", "pinned": "2.1"]) == ["pinned"])
     }
 
-    @Test func carriedOutTakesEveryRepositoryAndPackage() throws {
-        let manifest = try #require(try read([
-            "repositories": [["source": "https://a.example"]],
-            "packages": [["identity": "one"], ["identity": "two"]],
-        ]))
-        let added: Set<URL> = try [#require(URL(string: "https://a.example"))]
-        #expect(manifest.isCarriedOut(repositories: added) { ["one", "two", "three"].contains($0) })
-        #expect(!manifest.isCarriedOut(repositories: added) { $0 == "one" })
-        #expect(!manifest.isCarriedOut(repositories: []) { _ in true })
+    /// The versions stay; one the next manifest no longer names is let go, and
+    /// what the user blocked never is.
+    @Test func versionsAskedForBlockUpdates() {
+        let first = BootstrapManifest(packages: [
+            .init(identity: "any"), .init(identity: "a", version: "1"), .init(identity: "b", version: "1"),
+        ])
+        #expect(first.blockedUpdates(from: ["user", "a"], after: nil) == ["user", "a", "b"])
+        let second = BootstrapManifest(packages: [.init(identity: "a"), .init(identity: "b", version: "2")])
+        #expect(second.blockedUpdates(from: ["user", "a", "b"], after: first) == ["user", "b"])
     }
 
     /// What is on disk is read back at the next launch to tell a manifest
     /// already carried out from a new one.
     @Test func survivesItsRecord() throws {
-        let manifest = try #require(try read([
-            "repositories": [["source": "deb https://a.example 2000 main"]],
-            "packages": [["identity": "one"]],
-        ]))
+        let manifest = BootstrapManifest(packages: [.init(identity: "one"), .init(identity: "two", version: "1.0")])
         #expect(try JSONDecoder().decode(BootstrapManifest.self, from: JSONEncoder().encode(manifest)) == manifest)
     }
 }

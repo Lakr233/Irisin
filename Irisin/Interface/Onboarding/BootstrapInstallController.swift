@@ -203,9 +203,10 @@ final class BootstrapInstallController: UIViewController {
     /// Every step in order. Why it stopped, or nil once the device has all
     /// the manifest asks for.
     private func carryOut() async -> String? {
-        BootstrapSetup.addRepositories(of: manifest)
-        await BootstrapSetup.repositoriesRefreshed(of: manifest)
         guard !BootstrapSetup.missingPackages(of: manifest).isEmpty else { return nil }
+        if let failure = await BootstrapSetup.findMissingPackages(of: manifest) {
+            return failure
+        }
 
         enter(.download)
         // what a run before this one left is what gets solved
@@ -245,7 +246,8 @@ final class BootstrapInstallController: UIViewController {
         let statuses = packages.compactMap { Downloads.shared.status(for: $0.obtainDownloadLink()) }
         guard statuses.count == packages.count else { return }
         let total = statuses.map(\.totalBytes).reduce(0, +)
-        let completed = min(statuses.map(\.completedBytes).reduce(0, +), total)
+        // a small file is here before its progress was ever reported
+        let completed = min(statuses.map { $0.file == nil ? $0.completedBytes : $0.totalBytes }.reduce(0, +), total)
         transfer = (completed, total, statuses.map(\.bytesPerSecond).reduce(0, +))
         fraction = total > 0 ? Double(completed) / Double(total) : nil
         applySnapshot()

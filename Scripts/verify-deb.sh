@@ -95,7 +95,7 @@ expect "Recommended repository lists" \
 expect "Bootstrap manifest, shipped empty" \
     "$(plutil -convert json -o - "$installed/Applications/irisin.app/bootstrap-list-managed.plist" 2>/dev/null \
         | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin), sort_keys=True))' || true)" \
-    '{"packages": [], "repositories": []}'
+    '{"packages": []}'
 expect "App icon" \
     "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app_info_plist" 2>/dev/null || true)" \
     "AppIcon"

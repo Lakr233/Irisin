@@ -41,83 +41,101 @@ enum BootstrapSetup {
             .receive(on: DispatchQueue.main)
             .sink { _ in settle() }
         settle()
-        // with nothing to install there is nothing to ask about
-        if pending != nil, missingPackages(of: manifest).isEmpty {
-            addRepositories(of: manifest)
-            settle()
-        }
     }
 
-    /// Records the pending manifest once the device has all of it.
+    /// Records the pending manifest once the device has all of it, and keeps
+    /// the packages it names a version of from being updated. Once: a user who
+    /// unblocks one afterwards is not overruled.
     static func settle() {
-        guard let manifest = pending,
-              manifest.isCarriedOut(
-                  repositories: Set(RepositoryCenter.default.obtainRepositoryUrls()),
-                  isInstalled: isInstalled
-              )
-        else { return }
+        guard let manifest = pending, missingPackages(of: manifest).isEmpty else { return }
+        let center = PackageCenter.default
+        center.blockedUpdateTable = manifest.blockedUpdates(
+            from: center.blockedUpdateTable,
+            after: carriedOutStore.wrappedValue
+        )
         carriedOutStore.wrappedValue = manifest
         pending = nil
         subscription = nil
         Dog.shared.join("Bootstrap", "manifest carried out", level: .info)
     }
 
-    /// Configured, not only unpacked: a run that stopped partway leaves a
-    /// package dpkg lists and the user cannot use.
-    private static func isInstalled(_ identity: String) -> Bool {
-        PackageCenter.default.obtainPackageInstallationInfo(with: identity)?
-            .representObject.latestMetadata?["status"]?.hasSuffix(" installed") == true
-    }
-
-    static func missingPackages(of manifest: BootstrapManifest) -> [String] {
-        manifest.packages.filter { !isInstalled($0) }
-    }
-
-    /// Adds the manifest's repositories and refreshes each, one already added
-    /// too: it may have been read before it offered what is asked for.
-    static func addRepositories(of manifest: BootstrapManifest) {
-        let center = RepositoryCenter.default
-        for source in manifest.repositories {
-            if center.repositories[source.url] == nil {
-                center.registerRepository(source)
-            } else {
-                center.dispatchUpdateOnRepository(withUrl: source.url)
-            }
+    static func missingPackages(of manifest: BootstrapManifest) -> [BootstrapManifest.Package] {
+        manifest.missing { identity in
+            let installed = PackageCenter.default.obtainPackageInstallationInfo(with: identity)?.representObject
+            // configured, not only unpacked: a run that stopped partway leaves
+            // a package dpkg lists and the user cannot use
+            guard installed?.latestMetadata?["status"]?.hasSuffix(" installed") == true else { return nil }
+            return installed?.latestVersion
         }
     }
 
-    /// Returns once every repository of the manifest has been read or has
-    /// failed. One that failed stays added, as one the user adds does.
-    static func repositoriesRefreshed(of manifest: BootstrapManifest) async {
+    /// Reads the repositories the user has, again, since what a catalogue read
+    /// days ago points at may be gone. When they do not offer every missing
+    /// package, adds the ones onboarding recommends, which the jailbreak may
+    /// write too (`RecommendedRepositories`). Why a package is still nowhere,
+    /// or nil.
+    static func findMissingPackages(of manifest: BootstrapManifest) async -> String? {
         let center = RepositoryCenter.default
-        while !Task.isCancelled,
-              manifest.repositories.contains(where: { center.isRepositoryPreparedForUpdate(withUrl: $0.url) })
-        {
+        center.dispatchForceUpdateRequestOnAll()
+        await refreshed(center.obtainRepositoryUrls())
+        if unavailablePackages(of: manifest).isEmpty {
+            return nil
+        }
+        let recommended = RecommendedRepositories.lines.compactMap(RepositorySource.init(line:))
+        for source in recommended where center.repositories[source.url] == nil {
+            center.registerRepository(source)
+        }
+        await refreshed(recommended.map(\.url))
+
+        let unavailable = unavailablePackages(of: manifest)
+        guard !unavailable.isEmpty else { return nil }
+        let names = unavailable.map { [$0.identity, $0.version].compactMap(\.self).joined(separator: " ") }
+        return ([String(localized: "No repository offers \(String(list: names)) for this device.")]
+            + unreadRepositories()).joined(separator: "\n")
+    }
+
+    /// Returns once each has been read or has failed. One that failed stays
+    /// added, as one the user adds does.
+    private static func refreshed(_ repositories: [URL]) async {
+        let center = RepositoryCenter.default
+        while !Task.isCancelled, repositories.contains(where: { center.isRepositoryPreparedForUpdate(withUrl: $0) }) {
             try? await Task.sleep(continuousSeconds: 0.25)
         }
     }
 
-    /// Queues the packages that are missing, which starts their downloads.
-    /// Why it could not, or nil. The manifest's repositories are asked first:
-    /// another one with a higher version of the same identifier is not where
-    /// the jailbreak said to take it from.
-    static func queueMissingPackages(of manifest: BootstrapManifest) async -> String? {
+    /// The repositories the last refresh did not reach, a line for each
+    /// reason: any of them may be the one with the package.
+    private static func unreadRepositories() -> [String] {
+        let unread = RepositoryCenter.default.repositories.values.compactMap { repository -> (String, String)? in
+            guard let report = repository.refreshReport, report.didNotConnect || repository.packageCount == 0,
+                  let issue = report.issues.first
+            else { return nil }
+            let refreshed = report.date.formatted(date: .abbreviated, time: .shortened)
+            return (issue.sentence(refreshed: refreshed), repository.nickName)
+        }
+        return Dictionary(grouping: unread, by: \.0)
+            .map { reason, repositories in "\(String(list: repositories.map(\.1).sorted())): \(reason)" }
+            .sorted()
+    }
+
+    /// The build to install: the version asked for, or the newest.
+    private static func offer(of package: BootstrapManifest.Package) -> Package? {
         let center = PackageCenter.default
-        let named = Set(manifest.repositories.map(\.url))
-        var actions: [ResolutionAction] = []
-        var unavailable: [String] = []
-        for identity in missingPackages(of: manifest) {
-            let offers = center.obtainPackageSummary(with: identity)
-            let preferred = offers.filter { named.contains($0.key) }
-            if let package = center.newestPackage(of: Array((preferred.isEmpty ? offers : preferred).values)) {
-                actions.append(.install(package))
-            } else {
-                unavailable.append(identity)
-            }
+        let offers = center.obtainPackageSummary(with: package.identity).values
+        guard let version = package.version else {
+            return center.newestPackage(of: Array(offers))
         }
-        guard unavailable.isEmpty else {
-            return String(localized: "No repository offers \(String(list: unavailable)) for this device.")
-        }
+        return center.newestPackage(of: offers.compactMap { center.trim(package: $0, toVersion: version) })
+    }
+
+    private static func unavailablePackages(of manifest: BootstrapManifest) -> [BootstrapManifest.Package] {
+        missingPackages(of: manifest).filter { offer(of: $0) == nil }
+    }
+
+    /// Queues the packages that are missing, which starts their downloads.
+    /// Why it could not, or nil.
+    static func queueMissingPackages(of manifest: BootstrapManifest) async -> String? {
+        let actions = missingPackages(of: manifest).compactMap(offer).map(ResolutionAction.install)
         // a proposal the queue moved under is solved once more
         for _ in 0 ..< 2 {
             switch await PackageQueue.shared.propose(actions) {
@@ -136,8 +154,9 @@ enum BootstrapSetup {
     /// Execute: it removes something, it carries what the user queued before,
     /// or the system has no dpkg and Bootstrap Install does not fit it.
     static func needsReview(_ plan: ResolutionPlan, of manifest: BootstrapManifest) -> Bool {
-        !plan.remove.isEmpty
-            || !PackageQueue.shared.actions.allSatisfy { manifest.packages.contains($0.identity) }
+        let named = Set(manifest.packages.map(\.identity))
+        return !plan.remove.isEmpty
+            || !PackageQueue.shared.actions.allSatisfy { named.contains($0.identity) }
             || (!QueueInstallChecks.hasDpkg(plan) && !plan.allowsBootstrapInstall)
     }
 }
