@@ -63,6 +63,9 @@ private final class PasswordFixture {
     }
 }
 
+/// One at a time: crypt(3) answers in one static buffer. The helper has one
+/// thread that asks it.
+@Suite(.serialized)
 struct BootstrapPasswordsTests {
     @Test func bothFormsOfAHashAreRead() {
         #expect(BootstrapPasswords.matches("alpine", hash: PasswordFixture.shipped))
