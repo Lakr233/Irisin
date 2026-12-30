@@ -2,6 +2,29 @@ import AptRepository
 import Foundation
 
 extension Downloads {
+    nonisolated enum Arrival: Equatable {
+        case running, here
+        case failed(String)
+        /// The queue starts every download it needs; one that is neither done
+        /// nor running was stopped from outside.
+        case stopped
+    }
+
+    /// While a download runs, its status may still be the last one's: the old
+    /// error until a retry first reports, and the old file while a cache that
+    /// no longer verifies is downloaded again.
+    nonisolated static func arrival(status: Status?, isDownloading: Bool) -> Arrival {
+        if isDownloading {
+            .running
+        } else if let reason = status?.errorDescription {
+            .failed(reason)
+        } else if status?.file != nil {
+            .here
+        } else {
+            .stopped
+        }
+    }
+
     /// Waits until every one of these packages is on disk, or answers the
     /// first download's failure. Stops when `plan` is no longer the queue's.
     /// The queue page and a browser's confirmed plan both wait here.
@@ -13,19 +36,17 @@ extension Downloads {
         // ponytail: polls the statuses four times a second; a publisher on
         // the statuses if the tick ever shows
         while !Task.isCancelled, PackageQueue.shared.plan?.id == plan {
-            let statuses = packages.map { (package: $0, status: status(for: $0.obtainDownloadLink())) }
-            // a retry's download keeps the old error until it first reports
-            if let failed = statuses.first(where: {
-                $0.status?.errorDescription != nil && !isDownloading($0.package.obtainDownloadLink())
-            })?.status?.errorDescription {
-                return failed
+            let arrivals = packages.map { package in
+                let url = package.obtainDownloadLink()
+                return Self.arrival(status: status(for: url), isDownloading: isDownloading(url))
             }
-            if statuses.allSatisfy({ $0.status?.file != nil }) {
+            for case let .failed(reason) in arrivals {
+                return reason
+            }
+            if arrivals.allSatisfy({ $0 == .here }) {
                 return nil
             }
-            // the queue starts every download it needs; one that is neither
-            // done nor running was stopped from outside
-            if statuses.contains(where: { $0.status?.file == nil && !isDownloading($0.package.obtainDownloadLink()) }) {
+            if arrivals.contains(.stopped) {
                 return String(localized: "The download was interrupted.")
             }
             progress()

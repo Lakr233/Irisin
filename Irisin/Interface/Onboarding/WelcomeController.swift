@@ -47,10 +47,10 @@ class WelcomeController: UIViewController {
 
     /// What launch presents when `shouldPresent`: onboarding from its first
     /// page, the confirmation page alone for a user who saw the rest before
-    /// version 2, or Initial Setup alone for one who saw it all.
+    /// version 2, or the manifest's page alone for one who saw it all.
     static func makeLaunchNavigator() -> UINavigationController {
         if !hasUnseenPages, let manifest = BootstrapSetup.pending {
-            let page = WelcomeSetupController(manifest: manifest)
+            let page = bootstrapPage(manifest)
             page.preferredContentSize = CGSize(width: 520, height: 620)
             return navigator(rootedAt: page)
         }
@@ -294,15 +294,25 @@ class WelcomeController: UIViewController {
         }
     }
 
-    /// Ends onboarding. The last page's button calls this. What the user was
-    /// asked is answered by now, so a manifest still to carry out starts
-    /// here, on a page that closes the sheet itself.
+    /// Ends onboarding. The last page's button calls this, and leads on to
+    /// the manifest's page while there is one to carry out.
     private static func finish(_ navigator: UINavigationController?) {
         seenVersionStore.wrappedValue = version
         if let manifest = BootstrapSetup.pending {
-            navigator?.pushViewController(WelcomeSetupController(manifest: manifest), animated: true)
+            navigator?.pushViewController(bootstrapPage(manifest), animated: true)
         } else {
             navigator?.dismiss(animated: true)
+        }
+    }
+
+    /// Install closes onboarding and opens the installation where it was, so
+    /// every way the operation page ends leads back to the interface.
+    private static func bootstrapPage(_ manifest: BootstrapManifest) -> UIViewController {
+        WelcomeBootstrapController(manifest: manifest) { page in
+            let interface = page.navigationController?.presentingViewController
+            page.dismiss(animated: true) {
+                interface?.present(BootstrapInstallController.sheet(manifest: manifest), animated: true)
+            }
         }
     }
 }

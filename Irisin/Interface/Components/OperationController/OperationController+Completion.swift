@@ -46,7 +46,7 @@ extension OperationController {
             actions.append(UIAction(
                 title: String(localized: "Reload Home Screen"),
                 image: UIImage(systemName: "arrow.clockwise")
-            ) { [weak self] _ in self?.reloadHomeScreen() })
+            ) { [weak self] _ in self?.dismissReloadingHomeScreen() })
         }
         if HostActions.restartsProcesses {
             actions.append(UIAction(
@@ -57,56 +57,13 @@ extension OperationController {
         return actions.isEmpty ? [log] : [log, UIMenu(options: .displayInline, children: actions)]
     }
 
-    func finishOperation(succeeded: Bool, ending: OperationMonitor.Ending) {
+    func finishOperation(ending: OperationMonitor.Ending) {
+        guard let monitor else { return }
         // the status row says how it went; this button only says what it does
-        let button = switch ending {
-        case .reloadHomeScreen:
-            reloadButton()
-        case .close, .updateApp:
-            UIBarButtonItem(
-                image: UIImage(systemName: "checkmark"),
-                primaryAction: UIAction { [weak self] _ in
-                    guard let self else { return }
-                    if ending == .updateApp {
-                        exitForUpgrade()
-                    } else {
-                        dismiss(animated: true)
-                    }
-                }
-            ).then { $0.accessibilityLabel = String(localized: "Done") }
-        }
-        button.style = .done
-        HostInterface.adopt(prominent: button)
+        let button = closingButton(of: monitor, ending: ending)
         // Try Again tapped before the button came holds it too (`retrying`)
         button.isEnabled = !retrying
-        button.accessibilityValue = succeeded
-            ? String(localized: "Operation completed.")
-            : String(localized: "Operation failed. Try again.")
         navigationItem.rightBarButtonItems = [button]
-    }
-
-    /// The tweaks changed: a tap reloads the home screen, and touching and
-    /// holding offers to close the page without it.
-    private func reloadButton() -> UIBarButtonItem {
-        let reason = String(localized: "Changed tweaks take effect after the home screen reloads.")
-        let button = UIBarButtonItem(
-            title: String(localized: "Reload Home Screen"),
-            image: nil,
-            primaryAction: UIAction { [weak self] _ in self?.reloadHomeScreen() },
-            menu: UIMenu(title: reason, children: [
-                UIAction(
-                    title: String(localized: "Skip for Now"),
-                    image: UIImage(systemName: "xmark")
-                ) { [weak self] _ in self?.dismiss(animated: true) },
-            ])
-        )
-        button.accessibilityHint = reason
-        return button
-    }
-
-    /// The page closes, then the home screen restarts and this app with it.
-    private func reloadHomeScreen() {
-        dismiss(animated: true) { HostActions.reloadHomeScreen() }
     }
 
     private func rebuildIcons() {
@@ -129,12 +86,5 @@ extension OperationController {
             let outcome = await HostActions.restartProcesses()
             self?.report(outcome, succeeded: "Processes restarted", failed: "Unable to Restart Processes")
         }
-    }
-
-    private func exitForUpgrade() {
-        HostActions.finishUpdate(
-            from: self,
-            registering: monitor?.operation.transaction.installsSelf ?? false
-        )
     }
 }

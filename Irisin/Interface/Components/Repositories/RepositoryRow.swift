@@ -46,9 +46,6 @@ class RepositoryRow: UIView {
 
     var repoUrl: URL?
 
-    /// Off for a row that only reports: no arrow, and not read as a button.
-    var opensRepository = true
-
     let contentView = UIView()
 
     init() {
@@ -129,7 +126,7 @@ class RepositoryRow: UIView {
     /// field every time, and nothing wipes the row first: a redraw in place
     /// goes from one full picture to the next.
     func setRepository(withUrl: URL) {
-        arrow.isHidden = !opensRepository
+        arrow.isHidden = false
         repoUrl = withUrl
         let repo = RepositoryCenter.default.obtainImmutableRepository(withUrl: withUrl)
         title.text = repo?.nickName ?? ""
@@ -138,7 +135,7 @@ class RepositoryRow: UIView {
         // not read, and the dot is read as words
         let health = RepositoryCenter.default.refreshHealth(withUrl: withUrl)
         isAccessibilityElement = true
-        accessibilityTraits = opensRepository ? .button : .staticText
+        accessibilityTraits = .button
         accessibilityLabel = describe(health)
         showAvatar(repo?.avatar ?? Data(), of: withUrl)
         indicator.backgroundColor = switch health {

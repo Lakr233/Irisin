@@ -383,7 +383,7 @@ final class OperationController: UIViewController, UITableViewDelegate {
                         try? await Task.sleep(seconds: settled)
                     }
                     guard let self else { return }
-                    finishOperation(succeeded: outcome.succeeded, ending: ending(of: monitor))
+                    finishOperation(ending: monitor.ending(followingTweakChange: followsTweakChange))
                 }
                 UIAccessibility.post(
                     notification: .announcement,
@@ -391,14 +391,6 @@ final class OperationController: UIViewController, UITableViewDelegate {
                 )
             }
             .store(in: &subscriptions)
-    }
-
-    /// The monitor's, but a sheet whose earlier run changed the tweaks
-    /// still has them to load when this one changed none.
-    private func ending(of monitor: OperationMonitor) -> OperationMonitor.Ending {
-        let ending = monitor.ending == .close && followsTweakChange ? .reloadHomeScreen : monitor.ending
-        // nothing to offer where nobody reloads it
-        return ending == .reloadHomeScreen && !HostActions.reloadsHomeScreen ? .close : ending
     }
 
     private func refreshVisibleRows() {

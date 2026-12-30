@@ -10,14 +10,15 @@ import Dog
 import Foundation
 
 /// Carries out the jailbreak's `BootstrapManifest`, once. What says it is done
-/// is the device and not the page that did it (`WelcomeSetupController`): a
+/// is the device and not the page that did it (`BootstrapInstallController`): a
 /// run the app did not live to see the end of, a second try, or the user
 /// installing the same packages some other way all count.
 enum BootstrapSetup {
     /// The manifest still to carry out; nil when there is none, or it was.
     private(set) static var pending: BootstrapManifest?
-    /// The page has been up since the app launched. It comes up by itself
-    /// once a launch; after Not Now it waits for the next one.
+    /// The page that offers it (`WelcomeBootstrapController`) has been up since
+    /// the app launched. It comes up once a launch; after Not Now it waits for
+    /// the next one.
     static var wasShown = false
 
     /// The last manifest this device had all of.
@@ -40,6 +41,11 @@ enum BootstrapSetup {
             .receive(on: DispatchQueue.main)
             .sink { _ in settle() }
         settle()
+        // with nothing to install there is nothing to ask about
+        if pending != nil, missingPackages(of: manifest).isEmpty {
+            addRepositories(of: manifest)
+            settle()
+        }
     }
 
     /// Records the pending manifest once the device has all of it.

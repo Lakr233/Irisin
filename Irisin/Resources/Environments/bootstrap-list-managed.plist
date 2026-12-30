@@ -6,10 +6,11 @@
   default-list-managed.plist, once Irisin's package is installed. Updating
   Irisin puts the empty file back, which asks for nothing.
 
-  While the device does not have all of it, onboarding ends with the Initial
-  Setup page, and a device past onboarding gets that page alone at launch. The
-  page starts by itself: it adds and refreshes the repositories, then
-  downloads and installs the packages that are missing. A manifest whose
+  While the device does not have all of it, onboarding ends with the Install
+  Base System page, and a device past onboarding gets that page alone at
+  launch. Its Install button adds and refreshes the repositories, then
+  downloads and installs the packages that are missing. When none is, the
+  repositories are added and there is no page. A manifest whose
   repositories are added and packages installed is done, and is not carried
   out again when the user removes one of them later. Changing what it asks of
   the device makes it a new manifest.
