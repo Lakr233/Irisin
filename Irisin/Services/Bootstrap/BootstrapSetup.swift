@@ -35,6 +35,10 @@ enum BootstrapSetup {
     static func load() {
         guard !isLoaded else { return }
         isLoaded = true
+        // one the user unblocked is no manifest's any more: blocked again, it
+        // is the user's
+        let blocked = PackageCenter.default.blockedUpdateTable
+        blockedStore.wrappedValue.removeAll { !blocked.contains($0) }
         guard let manifest = BootstrapManifest.current, manifest != carriedOutStore.wrappedValue else { return }
         pending = manifest
         // an operation reads the installed packages back, which posts this,
