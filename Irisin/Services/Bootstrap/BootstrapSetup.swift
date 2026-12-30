@@ -69,29 +69,25 @@ enum BootstrapSetup {
         }
     }
 
-    /// Reads the repositories the user has, again, since what a catalogue read
-    /// days ago points at may be gone. When they do not offer every missing
-    /// package, adds the ones onboarding recommends, which the jailbreak may
-    /// write too (`RecommendedRepositories`). Why a package is still nowhere,
-    /// or nil.
-    static func findMissingPackages(of manifest: BootstrapManifest) async -> String? {
+    /// Queues the packages that are missing, which starts their downloads. The
+    /// repositories the user has are read again first, since what a catalogue
+    /// from days ago points at may be gone. When those cannot do it, for a
+    /// package or for something one depends on, the ones onboarding recommends
+    /// are added, which the jailbreak may write too (`RecommendedRepositories`).
+    /// Why it could not, or nil.
+    static func queueMissingPackages(of manifest: BootstrapManifest) async -> String? {
         let center = RepositoryCenter.default
         center.dispatchForceUpdateRequestOnAll()
         await refreshed(center.obtainRepositoryUrls())
-        if unavailablePackages(of: manifest).isEmpty {
-            return nil
-        }
-        let recommended = RecommendedRepositories.lines.compactMap(RepositorySource.init(line:))
-        for source in recommended where center.repositories[source.url] == nil {
-            center.registerRepository(source)
-        }
-        await refreshed(recommended.map(\.url))
+        guard let failure = await solve(manifest) else { return nil }
 
-        let unavailable = unavailablePackages(of: manifest)
-        guard !unavailable.isEmpty else { return nil }
-        let names = unavailable.map { [$0.identity, $0.version].compactMap(\.self).joined(separator: " ") }
-        return ([String(localized: "No repository offers \(String(list: names)) for this device.")]
-            + unreadRepositories()).joined(separator: "\n")
+        let recommended = RecommendedRepositories.lines
+            .compactMap(RepositorySource.init(line:))
+            .filter { center.repositories[$0.url] == nil }
+        guard !recommended.isEmpty else { return failure }
+        recommended.forEach { center.registerRepository($0) }
+        await refreshed(recommended.map(\.url))
+        return await solve(manifest)
     }
 
     /// Returns once each has been read or has failed. One that failed stays
@@ -128,23 +124,25 @@ enum BootstrapSetup {
         return center.newestPackage(of: offers.compactMap { center.trim(package: $0, toVersion: version) })
     }
 
-    private static func unavailablePackages(of manifest: BootstrapManifest) -> [BootstrapManifest.Package] {
-        missingPackages(of: manifest).filter { offer(of: $0) == nil }
-    }
-
-    /// Queues the packages that are missing, which starts their downloads.
-    /// Why it could not, or nil.
-    static func queueMissingPackages(of manifest: BootstrapManifest) async -> String? {
-        let actions = missingPackages(of: manifest).compactMap(offer).map(ResolutionAction.install)
+    private static func solve(_ manifest: BootstrapManifest) async -> String? {
+        let missing = missingPackages(of: manifest)
+        let unavailable = missing.filter { offer(of: $0) == nil }
+        guard unavailable.isEmpty else {
+            let names = unavailable.map { [$0.identity, $0.version].compactMap(\.self).joined(separator: " ") }
+            return ([String(localized: "No repository offers \(String(list: names)) for this device.")]
+                + unreadRepositories()).joined(separator: "\n")
+        }
+        // what a run before this one left is what gets solved
+        await PackageQueue.shared.settled()
         // a proposal the queue moved under is solved once more
         for _ in 0 ..< 2 {
-            switch await PackageQueue.shared.propose(actions) {
+            switch await PackageQueue.shared.propose(missing.compactMap(offer).map(ResolutionAction.install)) {
             case let .success(proposal):
                 if PackageQueue.shared.commit(proposal) {
                     return nil
                 }
             case let .failure(failure):
-                return failure.message
+                return ([failure.message] + unreadRepositories()).joined(separator: "\n")
             }
         }
         return String(localized: "Packages changed while checking dependencies. Try again.")

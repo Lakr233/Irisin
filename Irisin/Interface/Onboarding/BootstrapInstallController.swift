@@ -204,16 +204,10 @@ final class BootstrapInstallController: UIViewController {
     /// the manifest asks for.
     private func carryOut() async -> String? {
         guard !BootstrapSetup.missingPackages(of: manifest).isEmpty else { return nil }
-        if let failure = await BootstrapSetup.findMissingPackages(of: manifest) {
-            return failure
-        }
-
-        enter(.download)
-        // what a run before this one left is what gets solved
-        await PackageQueue.shared.settled()
         if let failure = await BootstrapSetup.queueMissingPackages(of: manifest) {
             return failure
         }
+        enter(.download)
         let queue = PackageQueue.shared
         while let plan = queue.plan, queue.blocked == nil {
             guard !BootstrapSetup.needsReview(plan, of: manifest) else {

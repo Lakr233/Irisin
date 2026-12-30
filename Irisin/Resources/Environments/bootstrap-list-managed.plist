@@ -10,8 +10,8 @@
   Base System page, and a device past onboarding gets that page alone at
   launch. Its Install button downloads and installs the packages that are
   missing. They come from the repositories the user has; when those do not
-  offer them all, the recommended ones are added: default-list-managed.plist
-  when it has entries, Irisin's own list otherwise.
+  offer them all, or something they depend on, the recommended ones are added:
+  default-list-managed.plist when it has entries, Irisin's own list otherwise.
 
   A manifest whose packages are all installed is done, and is not carried out
   again when the user removes one of them later. Changing what it asks of the
