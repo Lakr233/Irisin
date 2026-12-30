@@ -114,6 +114,19 @@ final class InstallerJobTests: XCTestCase {
         XCTAssertThrowsError(try InstallerJob.decode(JSONSerialization.data(withJSONObject: object)))
     }
 
+    func testPasswordChanges() throws {
+        let job = InstallerJob.changePassword(accounts: [.root, .mobile], password: "p\u{E4}ss: \"word\" $1")
+        XCTAssertEqual(try InstallerJob.decode(job.encoded()), job)
+        XCTAssertEqual(try InstallerJob.decode(InstallerJob.checkPasswords.encoded()), .checkPasswords)
+        XCTAssertThrowsError(try InstallerJob.changePassword(accounts: [], password: "secret").validate())
+        XCTAssertThrowsError(try InstallerJob.changePassword(accounts: [.root, .root], password: "secret").validate())
+        // `pw` reads one line of 128 bytes
+        for password in ["", "alpine", "two\nlines", "nul\0", String(repeating: "a", count: 128)] {
+            XCTAssertThrowsError(try InstallerJob.changePassword(accounts: [.root], password: password).validate())
+        }
+        XCTAssertNoThrow(try InstallerJob.changePassword(accounts: [.root], password: String(repeating: "a", count: 127)).validate())
+    }
+
     func testTouchesSelf() {
         XCTAssertTrue(InstallerJob.Transaction(install: [], remove: ["wiki.qaq.irisin"]).touchesSelf)
         XCTAssertTrue(InstallerJob.Transaction(
@@ -147,6 +160,8 @@ final class InstallerJobTests: XCTestCase {
             .package(.verifying, identity: "a.b", version: ""),
             .failure(.packageFailed(identity: "a.b", step: .verifying, detail: "Archive changed: a.b")),
             .failure(.invalidJob),
+            .defaultPasswords([.root, .mobile]),
+            .failure(.passwordNotChanged(accounts: [.mobile], detail: "pw exited with status 67")),
             .exit(1),
         ]
         for event in events {

@@ -35,7 +35,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = InterfaceHostController()
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
-        finishOwnRegistrationIfStale()
+        finishLaunchWithDaemon()
 
         // created from user activity
         if let userActivity = options.userActivities.first ?? session.stateRestorationActivity {
@@ -190,13 +190,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
     }
 
-    /// An update that stopped the app before it asked for its own
-    /// registration is finished once the daemon answers (`OwnRegistration`).
-    private func finishOwnRegistrationIfStale() {
+    /// What a launch asks the daemon once it answers: an update that stopped
+    /// the app before it asked for its own registration is finished
+    /// (`OwnRegistration`), and a default password is warned about.
+    private func finishLaunchWithDaemon() {
         Task {
             for await backend in PrivilegedBackend.backendUpdates.values where backend != nil {
                 guard backend?.isPrivileged == true, let interface = await interface() else { return }
                 OwnRegistration.finishIfStale(from: interface.presentedViewController ?? interface)
+                await DefaultPasswordAlert.presentIfNeeded(over: interface)
                 return
             }
         }

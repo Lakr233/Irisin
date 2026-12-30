@@ -31,6 +31,8 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
     case notice(String)
     /// A repack's package is in the file the client passed.
     case repacked(Repacked)
+    /// The accounts whose password is still the bootstrap's default one.
+    case defaultPasswords([SystemAccount])
     /// A problem the job survived; the user may want to act on it.
     case warning(Problem)
     /// The reason the job stopped. Followed by a non-zero `exit`.
@@ -81,6 +83,9 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
         /// A repack stopped and the file the client passed holds no package.
         /// `detail` is the helper's own account.
         case repackFailed(identity: String, detail: String)
+        /// These accounts still have the password they had. `detail` is the
+        /// helper's own account.
+        case passwordNotChanged(accounts: [SystemAccount], detail: String)
         /// A signal job found no process by that name.
         case noProcess(name: String)
         /// Unpacking failed after the database was told; the package stays
@@ -130,6 +135,8 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
                 "Irisin's background service could not be loaded and started: \(detail)"
             case let .repackFailed(identity, detail):
                 "Repacking \(identity) stopped: \(detail)"
+            case let .passwordNotChanged(accounts, detail):
+                "Password not changed for \(accounts.map(\.rawValue).joined(separator: ", ")): \(detail)"
             case let .noProcess(name):
                 "No process named \(name) is running."
             case let .packageNeedsRepair(identity):
@@ -220,6 +227,9 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
             return "[*] \(text)"
         case let .repacked(repacked):
             return "Repacked \(repacked.fileName): \(repacked.leftOut) left out, \(repacked.changed) changed"
+        case let .defaultPasswords(accounts):
+            let names = accounts.map(\.rawValue).joined(separator: ", ")
+            return "Default password in use: \(names.isEmpty ? "none" : names)"
         case let .warning(problem):
             return "[!] \(problem.description)"
         case let .failure(problem):

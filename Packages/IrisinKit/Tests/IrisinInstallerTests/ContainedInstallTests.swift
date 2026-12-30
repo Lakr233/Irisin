@@ -189,6 +189,7 @@ struct ContainedInstallTests {
     @Test(arguments: [
         InstallerJob.rebuildIconCache, .respring, .enterSafeMode, .reloadAirDrop, .registerOwnApplication,
         .bootstrapIrisinDaemon, .bootoutIrisinDaemon, .prepareUserHome,
+        .checkPasswords, .changePassword(accounts: [.root], password: "Correct-horse-9"),
     ])
     func jobsThatLeaveTheInstallRootAreRefused(job: InstallerJob) throws {
         let fixture = try NativeInstallFixture()

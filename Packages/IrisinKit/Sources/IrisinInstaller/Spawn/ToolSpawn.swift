@@ -8,18 +8,22 @@ import IrisinProtocol
 /// shell here, no `PATH` lookup and no inherited environment. By default
 /// standard output and standard error share one pipe so the transcript reads
 /// in the order the tool wrote it; a caller that has to parse the output
-/// asks for standard error on its own pipe instead.
+/// asks for standard error on its own pipe instead. Standard input is
+/// `/dev/null`, or `input` when the tool reads one.
 public enum ToolSpawn {
     /// Blocks until the tool exits. Returns its exit status, or 128 plus the
     /// signal that killed it, the way a shell would. With `error` given,
     /// standard error is read on a thread of its own, so neither stream can
     /// fill its pipe and stall the tool while the other is being read.
+    /// `input` is written before the tool starts, so it has to fit a pipe: a
+    /// line, not a file.
     @discardableResult
     public static func run(
         executable: String,
         arguments: [String],
         environment: [String: String],
         workingDirectory: String? = nil,
+        input: String? = nil,
         error: (@Sendable (String) -> Void)? = nil,
         output: (String) -> Void
     ) throws -> Int32 {
@@ -38,12 +42,33 @@ public enum ToolSpawn {
         }
         let errorReadEnd = errorDescriptors[0]
         let errorWriteEnd = errorDescriptors[1]
+        var inputReadEnd: Int32 = -1
         func closeAll() {
             close(readEnd)
             close(writeEnd)
+            if inputReadEnd >= 0 {
+                close(inputReadEnd)
+            }
             if errorReadEnd >= 0 {
                 close(errorReadEnd)
                 close(errorWriteEnd)
+            }
+        }
+
+        if let input {
+            var inputDescriptors: [Int32] = [-1, -1]
+            guard pipe(&inputDescriptors) == 0 else {
+                let failure = Failure(errno: errno)
+                closeAll()
+                throw failure
+            }
+            inputReadEnd = inputDescriptors[0]
+            let bytes = Array(input.utf8)
+            let written = write(inputDescriptors[1], bytes, bytes.count)
+            close(inputDescriptors[1])
+            guard written == bytes.count else {
+                closeAll()
+                throw Failure(errno: EIO)
             }
         }
 
@@ -58,7 +83,9 @@ public enum ToolSpawn {
                 descriptors: [
                     .duplicate(writeEnd, as: STDOUT_FILENO),
                     .duplicate(errorWriteEnd >= 0 ? errorWriteEnd : writeEnd, as: STDERR_FILENO),
-                    .open("/dev/null", flags: O_RDONLY, as: STDIN_FILENO),
+                    inputReadEnd >= 0
+                        ? .duplicate(inputReadEnd, as: STDIN_FILENO)
+                        : .open("/dev/null", flags: O_RDONLY, as: STDIN_FILENO),
                 ],
                 workingDirectory: workingDirectory
             )
@@ -69,6 +96,9 @@ public enum ToolSpawn {
         close(writeEnd)
         if errorWriteEnd >= 0 {
             close(errorWriteEnd)
+        }
+        if inputReadEnd >= 0 {
+            close(inputReadEnd)
         }
 
         let errorDrained = DispatchSemaphore(value: 0)

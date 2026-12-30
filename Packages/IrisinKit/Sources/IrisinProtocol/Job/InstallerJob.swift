@@ -41,6 +41,14 @@ public enum InstallerJob: Codable, Equatable, Sendable {
     /// with the job (`repackDescriptor`). No path crosses the wire, and root
     /// never opens one a client could have swapped.
     case repack(identity: String)
+    /// Say which accounts still have the bootstrap's default password
+    /// (`InstallerEvent.defaultPasswords`). mobile cannot read the file that
+    /// knows. Changes nothing, and is not logged.
+    case checkPasswords
+    /// Give these accounts this password, through the bootstrap's own `pw`.
+    /// The helper refuses an account whose password is no longer the default.
+    /// The password is in no argv, event or log.
+    case changePassword(accounts: [SystemAccount], password: String)
     /// A transaction another package's program submitted under its own id
     /// (`submitInstall`, `removePackage`). Started by the daemon alone,
     /// never through `run`.
@@ -52,7 +60,7 @@ public enum InstallerJob: Codable, Equatable, Sendable {
         switch self {
         case .transaction, .repack: true
         case .rebuildIconCache, .registerOwnApplication, .respring, .bootstrapIrisinDaemon, .bootoutIrisinDaemon,
-             .reloadAirDrop, .enterSafeMode, .prepareUserHome, .external: false
+             .reloadAirDrop, .enterSafeMode, .prepareUserHome, .checkPasswords, .changePassword, .external: false
         }
     }
 
@@ -74,6 +82,8 @@ public enum InstallerJob: Codable, Equatable, Sendable {
         case .enterSafeMode: "enterSafeMode"
         case .prepareUserHome: "prepareUserHome"
         case .repack: "repack"
+        case .checkPasswords: "checkPasswords"
+        case .changePassword: "changePassword"
         case .external: "external"
         }
     }
@@ -97,6 +107,12 @@ public extension InstallerJob {
         if case let .repack(identity) = self {
             guard Self.isPackageIdentity(identity) else {
                 throw IrisinFailure(code: .invalidRequest, path: identity)
+            }
+            return
+        }
+        if case let .changePassword(accounts, password) = self {
+            guard !accounts.isEmpty, Set(accounts).count == accounts.count, SystemAccount.accepts(password) else {
+                throw IrisinFailure(code: .invalidRequest)
             }
             return
         }
