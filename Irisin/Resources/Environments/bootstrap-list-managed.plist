@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The packages the jailbreak sets a device up with. Empty as shipped; a
+  jailbreak may overwrite this file, as it may default-list-managed.plist,
+  once Irisin's package is installed. Updating Irisin puts the empty file
+  back, which asks for nothing.
+
+  While the device does not have all of them, onboarding ends with the Install
+  Base System page, and a device past onboarding gets that page alone at
+  launch. Its Install button downloads and installs the packages that are
+  missing. They come from the repositories the user has; when those do not
+  offer them all, or something they depend on, the recommended ones are added:
+  default-list-managed.plist when it has entries, Irisin's own list otherwise.
+
+  A manifest whose packages are all installed is done, and is not carried out
+  again when the user removes one of them later. Changing what it asks of the
+  device makes it a new manifest.
+
+    packages                each a dictionary:
+      identity              the package's identifier
+      version               optional: the exact version to install, epoch and
+                            revision included. A device with another version,
+                            newer or older, is moved to it, and the package is
+                            added to Blocked Updates, where the user can take
+                            it out. A repository has to keep offering this
+                            version. Left out, the newest is installed, any
+                            installed version will do, and updates are offered
+                            as usual
+      minimumSystemVersion  optional: the lowest iOS major version it is for
+      maximumSystemVersion  optional: the highest iOS major version it is for
+
+  Dependencies are installed with them, at the newest version that fits. One
+  that has to stay at a version is named here too.
+
+  For example:
+
+	<key>packages</key>
+	<array>
+		<dict>
+			<key>identity</key>
+			<string>ellekit</string>
+			<key>version</key>
+			<string>1.1.3</string>
+			<key>maximumSystemVersion</key>
+			<integer>17</integer>
+		</dict>
+		<dict>
+			<key>identity</key>
+			<string>openssh</string>
+		</dict>
+	</array>
+-->
+<plist version="1.0">
+<dict>
+	<key>packages</key>
+	<array/>
+</dict>
+</plist>

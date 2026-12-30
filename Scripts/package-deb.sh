@@ -110,6 +110,12 @@ mkdir -p "$debian" "$(dirname "$installed_app")" "$(dirname "$installed_daemon")
     echo "error: app bundle is missing default-list-$architecture.plist or default-list-managed.plist" >&2
     exit 65
 }
+# What the jailbreak may have Irisin set up at its first launch
+# (BootstrapManifest), empty as shipped and like the lists a file to edit.
+[[ -f "$installed_app/bootstrap-list-managed.plist" ]] || {
+    echo "error: app bundle is missing bootstrap-list-managed.plist" >&2
+    exit 65
+}
 for list in "$installed_app"/default-list-*.plist; do
     case "$(basename "$list")" in
     "default-list-$architecture.plist" | default-list-managed.plist) ;;

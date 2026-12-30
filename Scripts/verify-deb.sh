@@ -92,6 +92,10 @@ expect "App architecture key" \
 expect "Recommended repository lists" \
     "$(cd "$installed/Applications/irisin.app" && ls default-list-*.plist | sort | tr '\n' ' ')" \
     "$(printf '%s\n' "default-list-$architecture.plist" default-list-managed.plist | sort | tr '\n' ' ')"
+expect "Bootstrap manifest, shipped empty" \
+    "$(plutil -convert json -o - "$installed/Applications/irisin.app/bootstrap-list-managed.plist" 2>/dev/null \
+        | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin), sort_keys=True))' || true)" \
+    '{"packages": []}'
 expect "App icon" \
     "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$app_info_plist" 2>/dev/null || true)" \
     "AppIcon"

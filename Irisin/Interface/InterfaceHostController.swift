@@ -64,6 +64,7 @@ class InterfaceHostController: UIViewController {
         // onboarding asks which repositories are already added.
         Task {
             guard await AppBootstrap.finished(), !HostEnvironment.isEmbedded else { return }
+            BootstrapSetup.load()
             // a link that opened the app gets its sheet; onboarding waits for
             // the next time the interface appears
             if WelcomeController.shouldPresent, presentedViewController == nil {

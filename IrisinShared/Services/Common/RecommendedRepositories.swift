@@ -12,24 +12,32 @@
 import Dog
 import Foundation
 
+/// An entry of a list the jailbreak may write, for the iOS major versions it
+/// names, both ends inclusive and either left out for no bound.
+nonisolated protocol SystemVersionBounded {
+    var minimumSystemVersion: Int? { get }
+    var maximumSystemVersion: Int? { get }
+}
+
+nonisolated extension SystemVersionBounded {
+    func applies(to majorVersion: Int) -> Bool {
+        if let minimumSystemVersion, majorVersion < minimumSystemVersion {
+            return false
+        }
+        if let maximumSystemVersion, majorVersion > maximumSystemVersion {
+            return false
+        }
+        return true
+    }
+}
+
 nonisolated enum RecommendedRepositories {
     /// One entry of a list: a source line (a bare address or `deb <url>
-    /// <suite> <components>`), for the iOS major versions it names, both
-    /// ends inclusive and either left out for no bound.
-    struct Entry: Decodable, Equatable {
+    /// <suite> <components>`), for the iOS versions it names.
+    struct Entry: Decodable, Equatable, SystemVersionBounded {
         let source: String
         var minimumSystemVersion: Int?
         var maximumSystemVersion: Int?
-
-        func applies(to majorVersion: Int) -> Bool {
-            if let minimumSystemVersion, majorVersion < minimumSystemVersion {
-                return false
-            }
-            if let maximumSystemVersion, majorVersion > maximumSystemVersion {
-                return false
-            }
-            return true
-        }
     }
 
     static let managedName = "default-list-managed"

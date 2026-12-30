@@ -2,8 +2,8 @@
 //  WelcomeCautionController.swift
 //  Irisin
 //
-//  The last page of onboarding: the safeguards do not make every change
-//  safe, said before the first one.
+//  The last page of onboarding, but for the manifest's when there is one:
+//  the safeguards do not make every change safe, said before the first one.
 //
 
 import SnapKit
@@ -65,7 +65,10 @@ class WelcomeCautionController: UIViewController {
         }
         let scrollView = UIScrollView().then { $0.alwaysBounceVertical = true }
         let contentView = UIView()
-        let actionBar = WelcomeActionBar(title: String(localized: "Get Started")) { [weak self] in
+        let isLast = BootstrapSetup.pending == nil
+        let actionBar = WelcomeActionBar(
+            title: isLast ? String(localized: "Get Started") : String(localized: "Next")
+        ) { [weak self] in
             self?.onFinish()
         }
         view.addSubview(scrollView)
