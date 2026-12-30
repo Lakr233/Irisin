@@ -24,7 +24,13 @@ class WelcomeController: UIViewController {
     private static let version = 2
     private static let seenVersionStore = Stored(key: "onboarding.seenVersion", defaultValue: 0)
 
+    /// Onboarding this user has not seen, or a manifest still to carry out
+    /// whose page has not been up since launch.
     static var shouldPresent: Bool {
+        hasUnseenPages || (BootstrapSetup.pending != nil && !BootstrapSetup.wasShown)
+    }
+
+    private static var hasUnseenPages: Bool {
         let seen = seenVersionStore.wrappedValue
         guard seen < version else { return false }
         // a device with no passcode has nothing new for a user who saw 1
@@ -40,9 +46,14 @@ class WelcomeController: UIViewController {
     }
 
     /// What launch presents when `shouldPresent`: onboarding from its first
-    /// page, or the confirmation page alone for a user who saw the rest
-    /// before version 2.
+    /// page, the confirmation page alone for a user who saw the rest before
+    /// version 2, or Initial Setup alone for one who saw it all.
     static func makeLaunchNavigator() -> UINavigationController {
+        if !hasUnseenPages, let manifest = BootstrapSetup.pending {
+            let page = WelcomeSetupController(manifest: manifest)
+            page.preferredContentSize = CGSize(width: 520, height: 620)
+            return navigator(rootedAt: page)
+        }
         guard seenVersionStore.wrappedValue >= 1, let method = OperationConfirmation.method else {
             return makeNavigator()
         }
@@ -283,9 +294,15 @@ class WelcomeController: UIViewController {
         }
     }
 
-    /// Ends onboarding. The last page's button calls this.
+    /// Ends onboarding. The last page's button calls this. What the user was
+    /// asked is answered by now, so a manifest still to carry out starts
+    /// here, on a page that closes the sheet itself.
     private static func finish(_ navigator: UINavigationController?) {
         seenVersionStore.wrappedValue = version
-        navigator?.dismiss(animated: true)
+        if let manifest = BootstrapSetup.pending {
+            navigator?.pushViewController(WelcomeSetupController(manifest: manifest), animated: true)
+        } else {
+            navigator?.dismiss(animated: true)
+        }
     }
 }

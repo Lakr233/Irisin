@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The repositories and packages the jailbreak sets a device up with. Empty as
+  shipped; a jailbreak may overwrite this file, as it may
+  default-list-managed.plist, once Irisin's package is installed. Updating
+  Irisin puts the empty file back, which asks for nothing.
+
+  While the device does not have all of it, onboarding ends with the Initial
+  Setup page, and a device past onboarding gets that page alone at launch. The
+  page starts by itself: it adds and refreshes the repositories, then
+  downloads and installs the packages that are missing. A manifest whose
+  repositories are added and packages installed is done, and is not carried
+  out again when the user removes one of them later. Changing what it asks of
+  the device makes it a new manifest.
+
+    repositories            each a dictionary:
+      source                a source line: an address, or
+                            "deb <url> <suite> <components>"
+    packages                each a dictionary:
+      identity              the package's identifier. The newest version the
+                            repositories above offer is installed, with its
+                            dependencies; one already installed stays as it is
+
+  An entry of either list may also have:
+
+      minimumSystemVersion  the lowest iOS major version it is for
+      maximumSystemVersion  the highest iOS major version it is for
+
+  For example:
+
+	<key>repositories</key>
+	<array>
+		<dict>
+			<key>source</key>
+			<string>deb https://apt.procurs.us 2000 main</string>
+			<key>minimumSystemVersion</key>
+			<integer>17</integer>
+			<key>maximumSystemVersion</key>
+			<integer>17</integer>
+		</dict>
+	</array>
+	<key>packages</key>
+	<array>
+		<dict>
+			<key>identity</key>
+			<string>openssh</string>
+		</dict>
+	</array>
+-->
+<plist version="1.0">
+<dict>
+	<key>repositories</key>
+	<array/>
+	<key>packages</key>
+	<array/>
+</dict>
+</plist>

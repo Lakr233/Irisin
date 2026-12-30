@@ -5,7 +5,9 @@
 
 import UIKit
 
-extension QueueController {
+/// The questions before an install on a system with no dpkg, for the queue
+/// page and for onboarding's Initial Setup.
+extension UIViewController {
     /// Bootstrap Install (when the plan allows it), Install Anyway or
     /// Cancel. Returns once the alert is gone, so what comes next can be
     /// presented.

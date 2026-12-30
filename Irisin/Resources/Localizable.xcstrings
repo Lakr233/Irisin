@@ -12291,6 +12291,124 @@
         }
       }
     },
+    "Initial Setup" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإعداد الأولي"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "প্রাথমিক সেটআপ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersteinrichtung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Initial Setup"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuración inicial"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration initiale"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "प्रारंभिक सेटअप"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penyiapan Awal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurazione iniziale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初期設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "초기 설정"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuração Inicial"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Первоначальная настройка"
+          }
+        },
+        "sw" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usanidi wa Awali"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İlk Kurulum"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết lập ban đầu"
+          }
+        },
+        "yo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ìṣètò Àkọ́kọ́"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初始设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初始設定"
+          }
+        }
+      }
+    },
     "Install %@ %@" : {
       "comment" : "A line of the plan in the owner's question: package name, then version.",
       "localizations" : {
@@ -70345,6 +70463,124 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此套件是為 %1$@ 建置的。此裝置使用 %2$@。請選擇相容的套件，或使用 Apelin 為此裝置重新產生此套件。"
+          }
+        }
+      }
+    },
+    "Your custom firmware asks for these repositories and packages. Irisin adds and installs them for you." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يطلب البرنامج الثابت المخصص لديك هذه المستودعات والحزم. يضيفها Irisin ويثبّتها نيابةً عنك."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "আপনার কাস্টম ফার্মওয়্যার এই রিপোজিটরি ও প্যাকেজগুলো চায়। Irisin আপনার হয়ে সেগুলো যোগ ও ইনস্টল করে।"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Custom Firmware verlangt diese Quellen und Pakete. Irisin fügt sie für dich hinzu und installiert sie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your custom firmware asks for these repositories and packages. Irisin adds and installs them for you."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu firmware personalizado pide estos repositorios y paquetes. Irisin los añade e instala por ti."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre firmware personnalisé demande ces dépôts et ces paquets. Irisin les ajoute et les installe pour vous."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "आपका कस्टम फ़र्मवेयर ये रिपॉज़िटरी और पैकेज माँगता है। Irisin इन्हें आपके लिए जोड़ता और इंस्टॉल करता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmware kustom Anda meminta repositori dan paket ini. Irisin menambahkan dan menginstalnya untuk Anda."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il tuo firmware personalizzato richiede questi repository e pacchetti. Irisin li aggiunge e li installa per te."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタムファームウェアがこれらのリポジトリとパッケージを必要としています。Irisin が追加とインストールを行います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "커스텀 펌웨어에 이 소스와 패키지가 필요합니다. Irisin이 대신 추가하고 설치합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seu firmware personalizado pede estes repositórios e pacotes. O Irisin os adiciona e instala para você."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вашей кастомной прошивке нужны эти репозитории и пакеты. Irisin добавит и установит их за вас."
+          }
+        },
+        "sw" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programu dhibiti maalum yako inaomba hazina na vifurushi hivi. Irisin inaviongeza na kuvisakinisha kwa niaba yako."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özel donanım yazılımınız bu depoları ve paketleri istiyor. Irisin bunları sizin için ekler ve yükler."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firmware tùy chỉnh của bạn yêu cầu các nguồn và gói này. Irisin sẽ thêm và cài đặt chúng cho bạn."
+          }
+        },
+        "yo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fámúwẹ́à àdáni rẹ béèrè fún àwọn ibi ìpamọ́ àti pákéèjì wọ̀nyí. Irisin yóò ṣàfikún wọn, yóò sì fi wọ́n sórí ẹ̀rọ fún ọ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的自定义固件需要这些软件源和软件包。Irisin 会为你添加并安装。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的自訂韌體需要這些軟體源和套件。Irisin 會為你加入並安裝。"
           }
         }
       }

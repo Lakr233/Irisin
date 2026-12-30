@@ -144,6 +144,7 @@
 				"Application/UIApplication+Exit.swift",
 				"Interface/Components/OperationController/OwnRegistration+Exit.swift",
 				Interface/UnsupportedArchitectureController.swift,
+				"Resources/Environments/bootstrap-list-managed.plist",
 				"Resources/Environments/default-list-appletvos-arm64e.plist",
 				"Resources/Environments/default-list-iphoneos-arm64.plist",
 				"Resources/Environments/default-list-iphoneos-arm64e.plist",
