@@ -109,6 +109,27 @@ struct BootstrapPasswordsTests {
         #expect(fixture.defaults() == [.root])
     }
 
+    @Test func onlyTheDefaultPasswordIsReplaced() throws {
+        for hash in [PasswordFixture.changed, "*", "", "$5$salt$hash"] {
+            let fixture = try PasswordFixture(root: hash, mobile: PasswordFixture.shipped)
+            try fixture.installPw(writing: PasswordFixture.alpine)
+            #expect(fixture.run(.changePassword(accounts: [.root], password: "Another-horse-9")) == 1, "\(hash)")
+            #expect(fixture.events.last == .failure(.passwordNotChanged(
+                accounts: [.root],
+                detail: "the current password is not the default one"
+            )))
+            #expect(fixture.pwLog == "", "pw ran for \(hash)")
+        }
+    }
+
+    @Test func anAccountChangedSinceTheAlertIsLeftAndTheOtherIsChanged() throws {
+        let fixture = try PasswordFixture(root: PasswordFixture.changed, mobile: PasswordFixture.shipped)
+        try fixture.installPw(writing: PasswordFixture.changed)
+        #expect(fixture.run(.changePassword(accounts: [.root, .mobile], password: "Correct-horse-9")) == 1)
+        #expect(fixture.pwLog == "usermod mobile -h 0 Correct-horse-9\n")
+        #expect(fixture.defaults() == [])
+    }
+
     @Test func aPwThatChangedNothingIsAFailure() throws {
         let fixture = try PasswordFixture(root: PasswordFixture.shipped, mobile: PasswordFixture.shipped)
         try fixture.installPw(writing: PasswordFixture.alpine)

@@ -46,6 +46,7 @@ public enum InstallerJob: Codable, Equatable, Sendable {
     /// knows. Changes nothing, and is not logged.
     case checkPasswords
     /// Give these accounts this password, through the bootstrap's own `pw`.
+    /// The helper refuses an account whose password is no longer the default.
     /// The password is in no argv, event or log.
     case changePassword(accounts: [SystemAccount], password: String)
     /// A transaction another package's program submitted under its own id

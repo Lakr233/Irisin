@@ -29,7 +29,14 @@ struct BootstrapPasswords {
     /// `pw usermod <account> -h 0`, the password on its standard input. `pw`
     /// hashes it the way the bootstrap's `sudo` and `sshd` read it, and
     /// brings the databases up to date.
+    ///
+    /// Only the default password is ever replaced, and that is read here,
+    /// whatever the client was told or says: a password the owner chose is
+    /// not one a client can set again.
     func change(_ account: SystemAccount, to password: String) throws {
+        guard defaults().contains(account) else {
+            throw PackageFailure("the current password is not the default one")
+        }
         #if targetEnvironment(simulator)
             throw PackageFailure("pw is not run in the simulator")
         #else
