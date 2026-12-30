@@ -132,8 +132,8 @@ enum BootstrapSetup {
         return String(localized: "Packages changed while checking dependencies. Try again.")
     }
 
-    /// Whether the plan waits for the user's Confirm instead of running by
-    /// itself: it removes something, it carries what the user queued before,
+    /// Whether the plan is left to the Queue page, where nothing runs until
+    /// Execute: it removes something, it carries what the user queued before,
     /// or the system has no dpkg and Bootstrap Install does not fit it.
     static func needsReview(_ plan: ResolutionPlan, of manifest: BootstrapManifest) -> Bool {
         !plan.remove.isEmpty
