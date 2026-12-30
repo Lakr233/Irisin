@@ -68,17 +68,21 @@ enum OperationConfirmation {
         }
     }
 
+    static var packageReason: String {
+        String(localized: "Verify that you own this device to change packages.")
+    }
+
     /// True when the change may go ahead: the owner confirmed, the setting
-    /// is off, or the device has no passcode to ask for.
-    static func confirm() async -> Bool {
+    /// is off, or the device has no passcode to ask for. `reason` is what the
+    /// system's prompt says the change is.
+    static func confirm(reason: String = packageReason) async -> Bool {
         guard isEnabled, method != nil else { return true }
-        return await authenticate()
+        return await authenticate(reason: reason)
     }
 
     /// Asks whatever the setting says; turning the setting on or off is
     /// confirmed the same way.
-    static func authenticate() async -> Bool {
-        let reason = String(localized: "Verify that you own this device to change packages.")
+    static func authenticate(reason: String = packageReason) async -> Bool {
         let context = LAContext()
         let success = await withCheckedContinuation { finished in
             context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in

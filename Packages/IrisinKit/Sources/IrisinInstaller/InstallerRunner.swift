@@ -117,6 +117,10 @@ public final class InstallerRunner {
             prepareUserHome()
         case let .repack(identity):
             repack(identity)
+        case .checkPasswords:
+            checkPasswords()
+        case let .changePassword(accounts, password):
+            changePassword(of: accounts, to: password)
         case let .external(external):
             runExternal(external)
         }

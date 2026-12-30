@@ -72,7 +72,10 @@ let startsFreshLog = switch job {
 case .transaction, .external: true
 default: false
 }
-if startsFreshLog {
+if job == .checkPasswords {
+    // asked at every launch, and changes nothing there is to look up later
+    logDescriptor = -1
+} else if startsFreshLog {
     rename(logPath, logPath + ".previous")
     // Appending too: a maintainer script's own helper (Irisin's postinst)
     // writes to this log while the transaction holds it, and a write at

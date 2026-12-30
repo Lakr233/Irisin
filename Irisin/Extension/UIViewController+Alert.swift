@@ -76,6 +76,7 @@ extension UIViewController {
         title: String.LocalizationValue,
         message: String.LocalizationValue,
         confirmTitle: String.LocalizationValue = "Confirm",
+        cancelTitle: String.LocalizationValue = "Cancel",
         destructive: Bool = false,
         onConfirm: @escaping () -> Void
     ) {
@@ -83,6 +84,7 @@ extension UIViewController {
             resolvedTitle: String(resolving: title),
             resolvedMessage: String(resolving: message),
             resolvedConfirmTitle: String(resolving: confirmTitle),
+            resolvedCancelTitle: String(resolving: cancelTitle),
             destructive: destructive,
             onConfirm: onConfirm
         )
@@ -93,6 +95,7 @@ extension UIViewController {
         title: String.LocalizationValue,
         message: String,
         confirmTitle: String.LocalizationValue = "Confirm",
+        cancelTitle: String.LocalizationValue = "Cancel",
         destructive: Bool = false,
         onConfirm: @escaping () -> Void
     ) {
@@ -100,6 +103,7 @@ extension UIViewController {
             resolvedTitle: String(resolving: title),
             resolvedMessage: message,
             resolvedConfirmTitle: String(resolving: confirmTitle),
+            resolvedCancelTitle: String(resolving: cancelTitle),
             destructive: destructive,
             onConfirm: onConfirm
         )
@@ -109,12 +113,13 @@ extension UIViewController {
         resolvedTitle: String,
         resolvedMessage: String,
         resolvedConfirmTitle: String,
+        resolvedCancelTitle: String,
         destructive: Bool,
         onConfirm: @escaping () -> Void
     ) {
         let message = resolvedMessage.isEmpty ? nil : resolvedMessage
         let alert = UIAlertController(title: resolvedTitle, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: resolvedCancelTitle, style: .cancel))
         let confirm = UIAlertAction(
             title: resolvedConfirmTitle,
             style: destructive ? .destructive : .default

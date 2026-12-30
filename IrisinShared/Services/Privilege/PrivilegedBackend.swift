@@ -152,7 +152,7 @@ nonisolated enum PrivilegedBackend {
 
     private static func logLevel(of event: InstallerEvent) -> Dog.DogLevel {
         switch event {
-        case .started, .phase, .package, .repacked: .info
+        case .started, .phase, .package, .repacked, .defaultPasswords: .info
         case .warning: .warning
         case .failure: .error
         case .progress, .packageProgress, .script, .output, .notice, .exit: .verbose
