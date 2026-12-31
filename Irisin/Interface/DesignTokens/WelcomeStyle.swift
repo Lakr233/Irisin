@@ -64,4 +64,19 @@ enum WelcomeStyle {
     static var caution: UIColor {
         .systemOrange
     }
+
+    /// What a page with a list is for, over its first section: the body text
+    /// of the pages without one, in line with the large title above it. A
+    /// header's own style is a label for the rows and is set in from them.
+    static func introduction(_ text: String) -> UIView {
+        var configuration = UIListContentConfiguration.cell()
+        configuration.text = text
+        configuration.textProperties.font = subtitleFont
+        configuration.textProperties.color = titleColor
+        configuration.axesPreservingSuperviewLayoutMargins = []
+        configuration.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 12, trailing: 0)
+        let view = UITableViewHeaderFooterView()
+        view.contentConfiguration = configuration
+        return view
+    }
 }

@@ -162,6 +162,7 @@ final class InstallerJobTests: XCTestCase {
             .failure(.invalidJob),
             .defaultPasswords([.root, .mobile]),
             .failure(.passwordNotChanged(accounts: [.mobile], detail: "pw exited with status 67")),
+            .warning(.accountsNotReady(detail: "pwd_mkdb exited with status 1")),
             .exit(1),
         ]
         for event in events {

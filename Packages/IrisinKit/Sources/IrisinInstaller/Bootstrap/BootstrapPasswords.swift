@@ -28,7 +28,8 @@ struct BootstrapPasswords {
 
     /// `pw usermod <account> -h 0`, the password on its standard input. `pw`
     /// hashes it the way the bootstrap's `sudo` and `sshd` read it, and
-    /// brings the databases up to date.
+    /// brings the databases up to date, which it has to find the account in
+    /// first.
     ///
     /// Only the default password is ever replaced, and that is read here,
     /// whatever the client was told or says: a password the owner chose is
@@ -40,6 +41,7 @@ struct BootstrapPasswords {
         #if targetEnvironment(simulator)
             throw PackageFailure("pw is not run in the simulator")
         #else
+            try AccountDatabases(layout: layout).makeIfMissing()
             var output: [String] = []
             let status = try ToolSpawn.run(
                 executable: layout.tool("/usr/sbin/pw"),

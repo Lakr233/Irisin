@@ -26,6 +26,18 @@ nonisolated struct BootstrapManifest: Codable, Equatable {
     }
 
     let packages: [Package]
+    /// Whether the page that offers this has Not Now.
+    var allowsNotNow = true
+
+    /// What was asked of the device is all that is recorded and compared: a
+    /// manifest carried out stays so when only the way it is offered changes.
+    private enum CodingKeys: CodingKey {
+        case packages
+    }
+
+    static func == (one: Self, other: Self) -> Bool {
+        one.packages == other.packages
+    }
 
     private struct File: Decodable {
         struct Entry: Decodable, SystemVersionBounded {
@@ -36,6 +48,7 @@ nonisolated struct BootstrapManifest: Codable, Equatable {
         }
 
         var packages: [Entry]?
+        var allowsNotNow: Bool?
     }
 
     static let name = "bootstrap-list-managed"
@@ -68,7 +81,8 @@ nonisolated struct BootstrapManifest: Codable, Equatable {
             .filter { $0.applies(to: majorVersion) }
             .map { Package(identity: $0.identity.lowercased(), version: $0.version) }
             .filter { named.insert($0.identity).inserted }
-        return packages.isEmpty ? nil : BootstrapManifest(packages: packages)
+        guard !packages.isEmpty else { return nil }
+        return BootstrapManifest(packages: packages, allowsNotNow: file.allowsNotNow ?? true)
     }
 
     /// The packages the device does not have, or has at another version than

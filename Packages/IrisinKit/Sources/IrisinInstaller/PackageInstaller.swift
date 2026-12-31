@@ -132,6 +132,11 @@ public final class PackageInstaller {
             try work.validateBootstrapPayloads(transaction.install.map(\.identity), archives: archives)
             emit(.notice("Bootstrap Install: placing all package files before the normal installation"))
             try work.seedPayloads(transaction.install.map(\.identity), archives: archives)
+            // a script may look root or mobile up. One that cannot says so
+            // itself, and `InstallerRunner` tries again when they have all run
+            if runsScripts {
+                _ = try? AccountDatabases(layout: layout).makeIfMissing()
+            }
         }
         // a stage that fails leaves the ones before it done: their marks
         // are written all the same, still under the frontend lock

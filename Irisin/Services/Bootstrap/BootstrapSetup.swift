@@ -17,8 +17,8 @@ enum BootstrapSetup {
     /// The manifest still to carry out; nil when there is none, or it was.
     private(set) static var pending: BootstrapManifest?
     /// The page that offers it (`WelcomeBootstrapController`) has been up since
-    /// the app launched. It comes up once a launch; after Not Now it waits for
-    /// the next one.
+    /// the app launched. It comes up once a launch; after Not Now, or Close on
+    /// an installation that failed, it waits for the next one.
     static var wasShown = false
 
     /// The last manifest this device had all of.
