@@ -30,6 +30,13 @@
       minimumSystemVersion  optional: the lowest iOS major version it is for
       maximumSystemVersion  optional: the highest iOS major version it is for
 
+    allowsNotNow            optional: false takes Not Now off the Install Base
+                            System page, which leaves Install as the only way
+                            on. An installation that fails can still be closed,
+                            and the page is back at the next launch. Left out,
+                            the page has Not Now. Changing this alone does not
+                            make a new manifest
+
   Dependencies are installed with them, at the newest version that fits. One
   that has to stay at a version is named here too.
 
@@ -50,6 +57,8 @@
 			<string>openssh</string>
 		</dict>
 	</array>
+	<key>allowsNotNow</key>
+	<false/>
 -->
 <plist version="1.0">
 <dict>

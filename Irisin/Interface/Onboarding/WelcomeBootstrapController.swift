@@ -10,8 +10,8 @@ import UIKit
 /// The page after onboarding's last while the jailbreak's manifest is not
 /// carried out, and the only one for a user past onboarding: the packages the
 /// device does not have. Nothing starts by itself: Install asks the owner and
-/// hands the manifest to `BootstrapInstallController`. After Not Now the page
-/// comes back at the next launch.
+/// hands the manifest to `BootstrapInstallController`. After Not Now, which the
+/// manifest may leave out, the page comes back at the next launch.
 final class WelcomeBootstrapController: UIViewController, UITableViewDelegate {
     private let manifest: BootstrapManifest
     private let onInstall: (UIViewController) -> Void
@@ -53,7 +53,7 @@ final class WelcomeBootstrapController: UIViewController, UITableViewDelegate {
 
         let actionBar = WelcomeActionBar(
             title: String(localized: "Install"),
-            secondaryTitle: String(localized: "Not Now"),
+            secondaryTitle: manifest.allowsNotNow ? String(localized: "Not Now") : nil,
             action: { [weak self] in self?.install() },
             secondaryAction: { [weak self] in self?.dismiss(animated: true) }
         )

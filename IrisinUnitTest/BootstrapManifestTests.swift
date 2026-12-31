@@ -39,6 +39,14 @@ struct BootstrapManifestTests {
         ])
     }
 
+    /// The page has Not Now unless the jailbreak says otherwise.
+    @Test func leavesNotNowOutOnlyWhenTold() throws {
+        let packages = [["identity": "tool"]]
+        #expect(try read(["packages": packages])?.allowsNotNow == true)
+        #expect(try read(["packages": packages, "allowsNotNow": true])?.allowsNotNow == true)
+        #expect(try read(["packages": packages, "allowsNotNow": false])?.allowsNotNow == false)
+    }
+
     /// One package may stay at a version of its own on each system.
     @Test func entriesKeepToTheirSystemVersions() throws {
         let file: [String: Any] = ["packages": [
@@ -53,11 +61,13 @@ struct BootstrapManifestTests {
     }
 
     /// An entry for another system is not part of what this device was asked:
-    /// editing it does not make the manifest a new one here. A version is.
+    /// editing it does not make the manifest a new one here, and neither does
+    /// Not Now. A version does.
     @Test func whatMakesAManifestNew() throws {
         let before = try read(["packages": [["identity": "tool"]]])
         let after = try read(["packages": [["identity": "tool"], ["identity": "old", "maximumSystemVersion": 15]]])
         #expect(before == after)
+        #expect(try read(["packages": [["identity": "tool"]], "allowsNotNow": false]) == before)
         #expect(try read(["packages": [["identity": "tool"], ["identity": "more"]]]) != before)
         #expect(try read(["packages": [["identity": "tool", "version": "1.0"]]]) != before)
     }
@@ -104,9 +114,14 @@ struct BootstrapManifestTests {
     }
 
     /// What is on disk is read back at the next launch to tell a manifest
-    /// already carried out from a new one.
+    /// already carried out from a new one. 5.3.0 wrote the packages alone.
     @Test func survivesItsRecord() throws {
-        let manifest = BootstrapManifest(packages: [.init(identity: "one"), .init(identity: "two", version: "1.0")])
+        let manifest = BootstrapManifest(
+            packages: [.init(identity: "one"), .init(identity: "two", version: "1.0")],
+            allowsNotNow: false
+        )
         #expect(try JSONDecoder().decode(BootstrapManifest.self, from: JSONEncoder().encode(manifest)) == manifest)
+        let record = Data(#"{"packages":[{"identity":"one"},{"identity":"two","version":"1.0"}]}"#.utf8)
+        #expect(try JSONDecoder().decode(BootstrapManifest.self, from: record) == manifest)
     }
 }
