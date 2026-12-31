@@ -5,11 +5,13 @@
 //  The second page of onboarding: the repositories most people start from
 //  on this bootstrap (`RecommendedRepositories`, none when the bundle has
 //  no list), each with its own Add, as on the add sheet, and a row
-//  that opens the add sheet for any other. Its button leads to the caution
-//  page, which finishes.
+//  that opens the add sheet for any other. Its button is Add All, over Not
+//  Now, while one of them is not added, and Next once they all are. Every way
+//  leads to the caution page, which finishes.
 //
 
 import AptRepository
+import Combine
 import Dog
 import SnapKit
 import Then
@@ -34,7 +36,14 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
     private let lines = RecommendedRepositories.lines
     private var previews: [String: RepositoryAddCandidateCell.Preview] = [:]
     private var registered = Set(RepositoryCenter.default.obtainRepositoryUrls())
+    private var cancellables: Set<AnyCancellable> = []
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private lazy var actionBar = WelcomeActionBar(
+        title: actionTitle,
+        secondaryTitle: offersAddAll ? String(localized: "Not Now") : nil,
+        action: { [weak self] in self?.addAllAndContinue() },
+        secondaryAction: { [weak self] in self?.skip() }
+    )
 
     private lazy var dataSource = UITableViewDiffableDataSource<Section, Row>(
         tableView: tableView
@@ -72,13 +81,6 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
         title = String(localized: "Add Repositories")
         view.backgroundColor = .groupedBackground
 
-        let actionBar = WelcomeActionBar(title: String(localized: "Next")) { [weak self] in
-            guard let self else { return }
-            navigationController?.pushViewController(
-                WelcomeController.pageAfterRepositories(onFinish: onFinish),
-                animated: true
-            )
-        }
         view.addSubview(tableView)
         view.addSubview(actionBar)
         tableView.snp.makeConstraints { x in
@@ -106,9 +108,28 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
         snapshot.appendItems([.addMore], toSection: .more)
         dataSource.apply(snapshot, animatingDifferences: false)
 
+        // a row's own Add, and the add sheet's, which may add one listed here
+        NotificationCenter.default.publisher(for: RepositoryCenter.registrationUpdate)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.registrationChanged() }
+            .store(in: &cancellables)
+
         for line in lines {
             loadPreview(of: line)
         }
+    }
+
+    private func registrationChanged() {
+        registered = Set(RepositoryCenter.default.obtainRepositoryUrls())
+        reconfigure(lines)
+        // Add All does not turn into Next as its page leaves
+        guard navigationController?.topViewController === self else { return }
+        updateActionBar()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        updateActionBar()
     }
 
     /// A source that does not answer is said so, and can still be added.
@@ -118,7 +139,7 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
             let info = await RepositoryCenter.default.preview(of: source)
             guard let self else { return }
             previews[line] = info.map { .loaded($0) } ?? .failed
-            reconfigure(line)
+            reconfigure([line])
         }
     }
 
@@ -127,15 +148,36 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
         Dog.shared.join("Repository", "user added \(source.line)", level: .info)
         RepositoryCenter.default.registerRepository(source)
         registered.insert(source.url)
-        reconfigure(line)
-        updateRecommendedHeader()
+        reconfigure([line])
     }
 
-    /// Add All, in the header over the list: every source not registered yet.
-    private func addAll() {
+    /// Add All adds every source not registered yet; Next finds none.
+    private func addAllAndContinue() {
         for line in lines {
             add(line)
         }
+        showNextPage()
+    }
+
+    /// Not Now. A manifest still to carry out has its packages in these
+    /// repositories, so leaving them out is asked about once more.
+    private func skip() {
+        guard BootstrapSetup.pending != nil else { return showNextPage() }
+        presentConfirmation(
+            title: "Skip Adding Repositories?",
+            message: "The base system may not install without them.",
+            confirmTitle: "Add Repositories",
+            cancelTitle: "Skip",
+            onCancel: { [weak self] in self?.showNextPage() },
+            onConfirm: { [weak self] in self?.addAllAndContinue() }
+        )
+    }
+
+    private func showNextPage() {
+        navigationController?.pushViewController(
+            WelcomeController.pageAfterRepositories(onFinish: onFinish),
+            animated: true
+        )
     }
 
     private var offersAddAll: Bool {
@@ -144,17 +186,18 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
         }
     }
 
-    /// Add All leaves with the last source it could add.
-    private func updateRecommendedHeader() {
-        guard let index = dataSource.snapshot().indexOfSection(.recommended),
-              let header = tableView.headerView(forSection: index) as? RepositoryAddSectionHeaderView
-        else { return }
-        header.showsButton = offersAddAll
+    private var actionTitle: String {
+        offersAddAll ? String(localized: "Add All") : String(localized: "Next")
     }
 
-    private func reconfigure(_ line: String) {
+    /// Add All and Not Now leave with the last source there was to add.
+    private func updateActionBar() {
+        actionBar.update(title: actionTitle, showsSecondary: offersAddAll)
+    }
+
+    private func reconfigure(_ lines: [String]) {
         var snapshot = dataSource.snapshot()
-        snapshot.reconfigureItems([.source(line)])
+        snapshot.reconfigureItems(lines.map { .source($0) })
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
@@ -175,8 +218,8 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
         case .recommended:
             let header = tableView
                 .dequeueReusableHeaderFooterView(withIdentifier: "recommended") as? RepositoryAddSectionHeaderView
-            header?.configure(title: String(localized: "Recommended Repositories"), showsButton: offersAddAll)
-            header?.onAddAll = { [weak self] in self?.addAll() }
+            // Add All is the page's own button
+            header?.configure(title: String(localized: "Recommended Repositories"), showsButton: false)
             return header
         default:
             return nil

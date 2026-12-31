@@ -10,6 +10,9 @@ import UIKit
 /// The bar under every onboarding page: a rule over a blur, the page's
 /// button, and under it a plain one when the page offers a way past it.
 final class WelcomeActionBar: UIView {
+    private let button = UIButton(type: .system)
+    private var secondary: UIButton?
+
     init(
         title: String,
         secondaryTitle: String? = nil,
@@ -19,7 +22,6 @@ final class WelcomeActionBar: UIView {
         super.init(frame: .zero)
         let blur = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
         let rule = UIView().then { $0.backgroundColor = .separator }
-        let button = UIButton(type: .system)
         addSubview(blur)
         addSubview(rule)
         addSubview(button)
@@ -44,6 +46,7 @@ final class WelcomeActionBar: UIView {
             secondary.titleLabel?.font = WelcomeStyle.subtitleFont
             secondary.addAction(UIAction { _ in secondaryAction() }, for: .touchUpInside)
             addSubview(secondary)
+            self.secondary = secondary
             secondary.snp.makeConstraints { x in
                 x.top.equalTo(button.snp.bottom).offset(4)
                 x.leading.trailing.equalToSuperview().inset(24)
@@ -71,5 +74,16 @@ final class WelcomeActionBar: UIView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) {
         nil
+    }
+
+    /// The page's button says `title` from now on, and the plain one shows or
+    /// not. The bar keeps the plain button's room either way, so the page
+    /// above it never moves.
+    func update(title: String, showsSecondary: Bool) {
+        button.configuration?.title = title
+        guard let secondary, secondary.isUserInteractionEnabled != showsSecondary else { return }
+        secondary.isUserInteractionEnabled = showsSecondary
+        secondary.accessibilityElementsHidden = !showsSecondary
+        UIView.animate(withDuration: 0.25) { secondary.alpha = showsSecondary ? 1 : 0 }
     }
 }

@@ -78,6 +78,7 @@ extension UIViewController {
         confirmTitle: String.LocalizationValue = "Confirm",
         cancelTitle: String.LocalizationValue = "Cancel",
         destructive: Bool = false,
+        onCancel: @escaping () -> Void = {},
         onConfirm: @escaping () -> Void
     ) {
         presentConfirmation(
@@ -86,6 +87,7 @@ extension UIViewController {
             resolvedConfirmTitle: String(resolving: confirmTitle),
             resolvedCancelTitle: String(resolving: cancelTitle),
             destructive: destructive,
+            onCancel: onCancel,
             onConfirm: onConfirm
         )
     }
@@ -115,11 +117,14 @@ extension UIViewController {
         resolvedConfirmTitle: String,
         resolvedCancelTitle: String,
         destructive: Bool,
+        onCancel: @escaping () -> Void = {},
         onConfirm: @escaping () -> Void
     ) {
         let message = resolvedMessage.isEmpty ? nil : resolvedMessage
         let alert = UIAlertController(title: resolvedTitle, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: resolvedCancelTitle, style: .cancel))
+        alert.addAction(UIAlertAction(title: resolvedCancelTitle, style: .cancel) { _ in
+            onCancel()
+        })
         let confirm = UIAlertAction(
             title: resolvedConfirmTitle,
             style: destructive ? .destructive : .default

@@ -56,6 +56,25 @@ struct AccountDatabasesTests {
         #expect(try fixture.text("etc/spwd.db") == Self.master)
     }
 
+    /// `chown mobile:mobile` in a script finds no mobile without them.
+    @Test func aBootstrapInstallMakesThemBeforeTheFirstScript() throws {
+        try installTool()
+        let root = fixture.root.path
+        // the root's shell, which reads a path as a vroot program does
+        try write("#!/bin/sh\nscript=$1; shift; exec /bin/sh \"\(root)$script\" \"$@\"\n", to: "bin/sh")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root + "/bin/sh")
+        let look = "#!/bin/sh\n[ -f \"\(root)/etc/pwd.db\" ] && [ -f \"\(root)/etc/spwd.db\" ]\n"
+        let install = try [
+            fixture.package("a.script", controls: ["preinst": look, "postinst": look]),
+            fixture.package("base", files: ["etc/master.passwd": Self.master]),
+        ]
+        var events: [InstallerEvent] = []
+        let status = InstallerRunner(installRoot: root, layout: layout) { events.append($0) }
+            .run(.transaction(.init(install: install, remove: [], bootstrapInstall: true)))
+        #expect(status == 0, "\(events)")
+        #expect(try fixture.text("usr/sbin/pwd_mkdb.log") == "-p /etc/master.passwd\n", "made once")
+    }
+
     @Test func aDryRunMakesNothing() throws {
         try installTool()
         try write(Self.master, to: "etc/master.passwd")

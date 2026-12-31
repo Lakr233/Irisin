@@ -7,7 +7,9 @@ import Foundation
 /// No package makes them. `base` brings the text they are made from and
 /// `system-cmds` the tool, whose own postinst runs it for an upgrade from
 /// before 950-2 alone. A bootstrap that comes as one archive has a script for
-/// it; one whose packages Irisin installed has nobody else.
+/// it; one whose packages Irisin installed has nobody else. So a Bootstrap
+/// Install makes them before the first script, which may `chown` by name, and
+/// every other transaction once it is done.
 struct AccountDatabases {
     let layout: BootstrapLayout
 
