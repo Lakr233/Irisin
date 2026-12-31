@@ -19,23 +19,30 @@ extension OperationMonitor {
 /// installation of the jailbreak's manifest.
 extension UIViewController {
     /// Done, Done that leaves after an update of Irisin, or Reload Home
-    /// Screen.
-    func closingButton(of monitor: OperationMonitor, ending: OperationMonitor.Ending) -> UIBarButtonItem {
+    /// Screen. `leaving` is handed what a tap does, for a page with something
+    /// to ask before it goes.
+    func closingButton(
+        of monitor: OperationMonitor,
+        ending: OperationMonitor.Ending,
+        leaving: @escaping (@escaping () -> Void) -> Void = { $0() }
+    ) -> UIBarButtonItem {
         let button = switch ending {
         case .reloadHomeScreen:
-            reloadButton()
+            reloadButton(leaving: leaving)
         case .close, .updateApp:
             UIBarButtonItem(
                 image: UIImage(systemName: "checkmark"),
                 primaryAction: UIAction { [weak self] _ in
-                    guard let self else { return }
-                    if ending == .updateApp {
-                        HostActions.finishUpdate(
-                            from: self,
-                            registering: monitor.operation.transaction.installsSelf
-                        )
-                    } else {
-                        dismiss(animated: true)
+                    leaving {
+                        guard let self else { return }
+                        if ending == .updateApp {
+                            HostActions.finishUpdate(
+                                from: self,
+                                registering: monitor.operation.transaction.installsSelf
+                            )
+                        } else {
+                            self.dismiss(animated: true)
+                        }
                     }
                 }
             ).then { $0.accessibilityLabel = String(localized: "Done") }
@@ -50,17 +57,21 @@ extension UIViewController {
 
     /// The tweaks changed: a tap reloads the home screen, and touching and
     /// holding offers to close the page without it.
-    private func reloadButton() -> UIBarButtonItem {
+    private func reloadButton(leaving: @escaping (@escaping () -> Void) -> Void) -> UIBarButtonItem {
         let reason = String(localized: "Changed tweaks take effect after the home screen reloads.")
         let button = UIBarButtonItem(
             title: String(localized: "Reload Home Screen"),
             image: nil,
-            primaryAction: UIAction { [weak self] _ in self?.dismissReloadingHomeScreen() },
+            primaryAction: UIAction { [weak self] _ in
+                leaving { self?.dismissReloadingHomeScreen() }
+            },
             menu: UIMenu(title: reason, children: [
                 UIAction(
                     title: String(localized: "Skip for Now"),
                     image: UIImage(systemName: "xmark")
-                ) { [weak self] _ in self?.dismiss(animated: true) },
+                ) { [weak self] _ in
+                    leaving { self?.dismiss(animated: true) }
+                },
             ])
         )
         button.accessibilityHint = reason

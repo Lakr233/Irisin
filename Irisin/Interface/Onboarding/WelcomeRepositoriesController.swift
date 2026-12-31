@@ -169,7 +169,9 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         switch dataSource.sectionIdentifier(for: section) {
         case .notice:
-            return Self.text(.groupedHeader(), "A repository can include apps, plugins, themes, and ringtones. Anyone can host one, and we cannot verify that its packages are safe.")
+            return WelcomeStyle.introduction(
+                String(localized: "A repository can include apps, plugins, themes, and ringtones. Anyone can host one, and we cannot verify that its packages are safe.")
+            )
         case .recommended:
             let header = tableView
                 .dequeueReusableHeaderFooterView(withIdentifier: "recommended") as? RepositoryAddSectionHeaderView
@@ -184,21 +186,18 @@ class WelcomeRepositoriesController: UIViewController, UITableViewDelegate {
     func tableView(_: UITableView, viewForFooterInSection section: Int) -> UIView? {
         switch dataSource.sectionIdentifier(for: section) {
         case .recommended:
-            Self.text(.groupedFooter(), "These repositories are widely used. We recommend starting here.")
+            Self.footer("These repositories are widely used. We recommend starting here.")
         case .more:
-            Self.text(.groupedFooter(), "You can add more later in the app.")
+            Self.footer("You can add more later in the app.")
         default:
             nil
         }
     }
 
-    /// Header or footer text in the list's own style: the delegate's views,
-    /// since the plain diffable data source has no titles.
-    private static func text(
-        _ configuration: UIListContentConfiguration,
-        _ text: String.LocalizationValue
-    ) -> UIView {
-        var configuration = configuration
+    /// Footer text in the list's own style: the delegate's views, since the
+    /// plain diffable data source has no titles.
+    private static func footer(_ text: String.LocalizationValue) -> UIView {
+        var configuration = UIListContentConfiguration.groupedFooter()
         configuration.text = String(resolving: text)
         return UITableViewHeaderFooterView().then { $0.contentConfiguration = configuration }
     }

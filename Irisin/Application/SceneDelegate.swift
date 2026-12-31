@@ -198,7 +198,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             for await backend in PrivilegedBackend.backendUpdates.values where backend != nil {
                 guard backend?.isPrivileged == true, let interface = await interface() else { return }
                 OwnRegistration.finishIfStale(from: interface.presentedViewController ?? interface)
-                await DefaultPasswordAlert.presentIfNeeded(over: interface)
+                await DefaultPasswordAlert.presentAtLaunch(over: interface)
                 return
             }
         }

@@ -17,7 +17,9 @@ import UIKit
 /// repositories are added and refreshed, the missing packages downloaded and
 /// installed. The page is what has come down and how fast, then a ring a step.
 /// Nothing closes it while it works. A failure ends the list with its reason
-/// and offers Try Again, which goes through every step again, and Close. A
+/// and offers Try Again, which goes through every step again, and Close. What
+/// was installed may have brought root and mobile their default password: that
+/// is warned about once it is installed, and again before the page closes. A
 /// plan the user has to look at first is the Queue page's (`BootstrapSetup
 /// .needsReview`), with the packages in it.
 final class BootstrapInstallController: UIViewController {
@@ -53,6 +55,8 @@ final class BootstrapInstallController: UIViewController {
     private var fraction: Double?
     private var transfer: (completed: Int64, total: Int64, speed: Int64)?
     private var work: Task<Void, Never>?
+    /// The page was told to close and the passwords are being read.
+    private var closing: Task<Void, Never>?
     /// The last run of the helper, for the log and for how the page closes.
     private var monitor: OperationMonitor?
     /// A run that Try Again followed changed the tweaks.
@@ -190,6 +194,25 @@ final class BootstrapInstallController: UIViewController {
                 notification: .announcement,
                 argument: failure ?? String(localized: "Operation completed.")
             )
+            if failure == nil {
+                await DefaultPasswordAlert.presentIfNeeded(over: navigationController ?? self)
+            }
+        }
+    }
+
+    /// Every way off the page asks about the default password first. A change
+    /// the user started and did not finish leaves the page up.
+    private func close(_ leave: @escaping () -> Void) {
+        guard closing == nil else { return }
+        closing = Task { [weak self] in
+            // the warning after the installation comes before this one
+            await self?.work?.value
+            guard let self else { return }
+            let isAnswered = await DefaultPasswordAlert.presentIfNeeded(over: navigationController ?? self)
+            closing = nil
+            if isAnswered {
+                leave()
+            }
         }
     }
 
@@ -281,11 +304,12 @@ final class BootstrapInstallController: UIViewController {
 
     /// Asks the owner again, as Try Again does on the operation page.
     private func retry() {
+        guard closing == nil else { return }
         navigationItem.rightBarButtonItems?.first?.isEnabled = false
         Task { [weak self] in
             let confirmed = await OperationConfirmation.confirm()
             guard let self else { return }
-            if confirmed {
+            if confirmed, closing == nil {
                 start()
             } else {
                 updateBar()
@@ -300,18 +324,21 @@ final class BootstrapInstallController: UIViewController {
         let ending = monitor?.ending(followingTweakChange: changedTweaks) ?? .close
         let close = UIBarButtonItem(
             image: UIImage(systemName: "xmark"),
-            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
+            primaryAction: UIAction { [weak self] _ in
+                self?.close { self?.dismiss(animated: true) }
+            }
         ).then { $0.accessibilityLabel = String(localized: "Close") }
+        let ended = monitor.map { closingButton(of: $0, ending: ending) { [weak self] leave in self?.close(leave) } }
         switch state {
         case .running:
             navigationItem.leftBarButtonItems = []
             navigationItem.rightBarButtonItems = [UIBarButtonItem(customView: spinner), menuItem]
         case .succeeded:
             navigationItem.leftBarButtonItems = []
-            navigationItem.rightBarButtonItems = [monitor.map { closingButton(of: $0, ending: ending) } ?? close, menuItem]
+            navigationItem.rightBarButtonItems = [ended ?? close, menuItem]
         case .failed:
             // one that changed the tweaks or this app closes as it would have
-            let changed = ending == .close ? nil : monitor.map { closingButton(of: $0, ending: ending) }
+            let changed = ending == .close ? nil : ended
             navigationItem.leftBarButtonItems = [changed ?? close]
             navigationItem.rightBarButtonItems = [
                 UIBarButtonItem(

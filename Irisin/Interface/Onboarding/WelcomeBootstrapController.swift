@@ -93,10 +93,9 @@ final class WelcomeBootstrapController: UIViewController, UITableViewDelegate {
         }
     }
 
-    /// The note in the style of the Add Repositories page's.
     func tableView(_: UITableView, viewForHeaderInSection _: Int) -> UIView? {
-        var configuration = UIListContentConfiguration.groupedHeader()
-        configuration.text = String(localized: "Your custom firmware needs these packages. Irisin adds their repositories and installs them.")
-        return UITableViewHeaderFooterView().then { $0.contentConfiguration = configuration }
+        WelcomeStyle.introduction(
+            String(localized: "Your custom firmware needs these packages. Irisin adds their repositories and installs them.")
+        )
     }
 }
