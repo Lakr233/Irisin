@@ -86,6 +86,9 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
         /// These accounts still have the password they had. `detail` is the
         /// helper's own account.
         case passwordNotChanged(accounts: [SystemAccount], detail: String)
+        /// The packages are installed, and the databases the bootstrap's
+        /// programs look accounts up in could not be made.
+        case accountsNotReady(detail: String)
         /// A signal job found no process by that name.
         case noProcess(name: String)
         /// Unpacking failed after the database was told; the package stays
@@ -137,6 +140,8 @@ public enum InstallerEvent: Codable, Equatable, Sendable {
                 "Repacking \(identity) stopped: \(detail)"
             case let .passwordNotChanged(accounts, detail):
                 "Password not changed for \(accounts.map(\.rawValue).joined(separator: ", ")): \(detail)"
+            case let .accountsNotReady(detail):
+                "Account databases not made: \(detail)"
             case let .noProcess(name):
                 "No process named \(name) is running."
             case let .packageNeedsRepair(identity):

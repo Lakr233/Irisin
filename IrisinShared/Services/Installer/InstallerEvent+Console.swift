@@ -87,6 +87,8 @@ extension InstallerEvent.Problem {
             String(localized: "Unable to repack \(identity): \(detail)")
         case let .passwordNotChanged(accounts, detail):
             String(localized: "The password for \(String(list: accounts.map(\.rawValue))) was not changed: \(detail)")
+        case let .accountsNotReady(detail):
+            String(localized: "The accounts root and mobile could not be set up: \(detail)")
         case let .noProcess(name):
             String(localized: "No process named \(name) is running.")
         case let .packageNeedsRepair(identity):

@@ -101,6 +101,19 @@ struct BootstrapPasswordsTests {
         #expect(fixture.defaults() == [])
     }
 
+    /// `pw` finds an account in the databases alone. A base system 5.3.1
+    /// installed has none.
+    @Test func theDatabasesPwReadsAreMadeFirst() throws {
+        let fixture = try PasswordFixture(root: PasswordFixture.changed, mobile: PasswordFixture.shipped)
+        try fixture.installPw(writing: PasswordFixture.changed)
+        let tool = fixture.root + "/usr/sbin/pwd_mkdb"
+        try "#!/bin/sh\necho \"pwd_mkdb $*\" >> usr/sbin/pw.log\ntouch etc/pwd.db etc/spwd.db\n"
+            .write(toFile: tool, atomically: true, encoding: .utf8)
+        chmod(tool, 0o755)
+        #expect(fixture.run(.changePassword(accounts: [.mobile], password: "Correct-horse-9")) == 0)
+        #expect(fixture.pwLog == "pwd_mkdb -p /etc/master.passwd\nusermod mobile -h 0 Correct-horse-9\n")
+    }
+
     @Test func anAccountPwRefusesIsNamedAndTheOtherIsChanged() throws {
         let fixture = try PasswordFixture(root: PasswordFixture.shipped, mobile: PasswordFixture.shipped)
         try fixture.installPw(writing: PasswordFixture.changed, refusing: "root")

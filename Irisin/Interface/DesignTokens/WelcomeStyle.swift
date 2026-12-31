@@ -74,7 +74,7 @@ enum WelcomeStyle {
         configuration.textProperties.font = subtitleFont
         configuration.textProperties.color = titleColor
         configuration.axesPreservingSuperviewLayoutMargins = []
-        configuration.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 20, trailing: 0)
+        configuration.directionalLayoutMargins = .init(top: 8, leading: 0, bottom: 12, trailing: 0)
         let view = UITableViewHeaderFooterView()
         view.contentConfiguration = configuration
         return view

@@ -197,6 +197,10 @@ public final class InstallerRunner {
             return 0
         }
 
+        if !transaction.dryRun {
+            makeAccountDatabases()
+        }
+
         // The package database has committed. Do not invite a retry of that
         // transaction merely because LaunchServices or husk cleanup failed.
         if !transaction.dryRun,
@@ -210,6 +214,19 @@ public final class InstallerRunner {
             emit(.warning(.homeScreenNeedsAttention))
         }
         return 0
+    }
+
+    /// What the packages of a base system leave undone, once the last of them
+    /// is there. The packages are installed whether or not this succeeds, and
+    /// a password change tries it again.
+    private func makeAccountDatabases() {
+        do {
+            if try AccountDatabases(layout: layout).makeIfMissing() {
+                emit(.notice("Made the account databases from etc/master.passwd"))
+            }
+        } catch {
+            emit(.warning(.accountsNotReady(detail: String(describing: error))))
+        }
     }
 
     /// Contained, a package's apps and launch daemons are files like any

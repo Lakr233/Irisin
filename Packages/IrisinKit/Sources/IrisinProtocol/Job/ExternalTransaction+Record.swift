@@ -162,6 +162,7 @@ public extension InstallerEvent.Problem {
         case .daemonNotLoaded: "daemonNotLoaded"
         case .repackFailed: "repackFailed"
         case .passwordNotChanged: "passwordNotChanged"
+        case .accountsNotReady: "accountsNotReady"
         case .noProcess: "noProcess"
         case .packageNeedsRepair: "packageNeedsRepair"
         case .markingsNotSaved: "markingsNotSaved"
